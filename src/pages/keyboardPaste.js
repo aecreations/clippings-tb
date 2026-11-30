@@ -3,7 +3,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-const WNDH_SHORTCUT_KEY = 164;
+"use strict";
+
+
+const WNDH_SHORTCUT_KEY = 180;
 const WNDH_SEARCH_CLIPPING = 250;
 const WNDH_SHORTCUT_LIST = 278;
 const WNDW_SHORTCUT_LIST = 436;
@@ -11,9 +14,12 @@ const DLG_HEIGHT_ADJ_WINDOWS = 8;
 const DLG_HEIGHT_ADJ_LINUX = 60;
 const TOOLBAR_HEIGHT = 52;
 const SHORTCUT_LIST_HEIGHT_ADJ_MAC = 2;
+const COMP_FIELD_SUBJECT = "composeSubject";
+const MAX_RECENT_CLIPPING_NAME_LEN = 32;
 
-let gClippingsDB, gPasteMode, gOS, gHostAppVer;
+let gClippingsDB, gPasteMode, gOS, gRecentClippingID;
 let gComposeTabID = null;
+let gComposeFieldID = null;
 
 let gAutocompleteMenu = {
   _SCRL_LENGTH: 34,
@@ -232,6 +238,7 @@ let gAutocompleteMenu = {
       clippingID: aClippingID,
       composeTabID: gComposeTabID,
       fromClippingsMgr: false,
+      composeFieldID: gComposeFieldID,
     });
 
     closeDlg();
@@ -263,17 +270,17 @@ let gAutocompleteMenu = {
 $(async () => {
   let params = new URLSearchParams(window.location.search);
   gComposeTabID = Number(params.get("compTabID"));
+  let addToMsgSubject = Number(params.get("subj")) == 1;
+  if (addToMsgSubject) {
+    gComposeFieldID = COMP_FIELD_SUBJECT;
+    document.title = messenger.i18n.getMessage("addSubjTitle");
+  }
   
-  let [brws, platform] = await Promise.all([
+  let [hostApp, platform] = await Promise.all([
     messenger.runtime.getBrowserInfo(),
     messenger.runtime.getPlatformInfo(),
   ]);
-  envInfo = {
-    os: platform.os,
-    hostAppName: brws.name,
-    hostAppVer:  brws.version,
-  };
-  document.body.dataset.os = gOS = envInfo.os;
+  document.body.dataset.os = gOS = platform.os;
   aeInterxn.init(gOS);
 
   aeClippings.init();
@@ -284,7 +291,7 @@ $(async () => {
   aeImportExport.setDatabase(gClippingsDB);
   aeImportExport.setL10nStrings({
     shctTitle: messenger.i18n.getMessage("expHTMLTitle"),
-    hostAppInfo: messenger.i18n.getMessage("expHTMLHostAppInfo", [extVer, envInfo.hostAppName]),
+    hostAppInfo: messenger.i18n.getMessage("expHTMLHostAppInfo", [extVer, hostApp.name]),
     shctKeyInstrxns: messenger.i18n.getMessage("expHTMLShctKeyInstrxnTB"),
     shctKeyCustNote: messenger.i18n.getMessage("expHTMLShctKeyCustNoteTB"),
     shctKeyColHdr: messenger.i18n.getMessage("expHTMLShctKeyCol"),
@@ -316,13 +323,35 @@ $(async () => {
     srchBox.focus();
   }
 
+  let recentClippingID = await messenger.runtime.sendMessage({msgID: "get-recent-clipping"});
+  if (recentClippingID) {
+    let clipping = await gClippingsDB.clippings.get(recentClippingID);
+    if (clipping?.parentFolderID != aeConst.DELETED_ITEMS_FLDR_ID) {
+      gRecentClippingID = clipping.id;
+      log("Clippings::keyboardPaste.js: Recent clipping ID: " + gRecentClippingID);
+
+      let truncName = '';
+      if (clipping.name.length > MAX_RECENT_CLIPPING_NAME_LEN) {
+        truncName = clipping.name.substring(0, MAX_RECENT_CLIPPING_NAME_LEN);
+        truncName += "…";
+      }
+      else {
+        truncName = clipping.name;
+      }
+      truncName = "<b>" + truncName + "</b>";
+      $("#paste-recent").html(sanitizeHTML(browser.i18n.getMessage("keybPasteDlgEnter", truncName))).show();
+    }
+  }
+
   aeVisual.cacheIcons(
     "insClipping-hover.svg",
     "insClipping-active-dk.svg",
     "export_hover.svg",
     "export-active-dk.svg"
   );
-
+  let useAccentColor = await aePrefs.getPref("useAccentColor");
+  aeVisual.enableAccentColor(useAccentColor);
+  document.body.dataset.sysAccent = useAccentColor;
   
   // Fix for Fx57 bug where bundled page loaded using
   // browser.windows.create won't show contents unless resized.
@@ -358,7 +387,12 @@ $(window).on("keydown", async (aEvent) => {
     }
   }
   else if (aEvent.key == "Enter" && gPasteMode == aeConst.PASTEACTION_SHORTCUT_KEY) {
-    cancel(aEvent);
+    if (gRecentClippingID) {
+      pasteRecentClipping();
+    }
+    else {
+      cancel(aEvent);
+    }
   }
   else if (aEvent.key == "F1") {
     if (isShortcutListDisplayed()) {
@@ -368,7 +402,6 @@ $(window).on("keydown", async (aEvent) => {
     if (gPasteMode == aeConst.PASTEACTION_SHORTCUT_KEY) {
       $(".deck > #paste-by-shortcut-key").hide();
       await initShortcutList();
-      return;
     }
   }
   else if (aEvent.key == "Tab") {
@@ -415,9 +448,9 @@ $(window).on("keydown", async (aEvent) => {
     if (isShortcutListDisplayed()) {
       return;
     }
-    
+
     if (gPasteMode == aeConst.PASTEACTION_SHORTCUT_KEY) {
-      execShortcut(aEvent.key);
+      execShortcut(aEvent.key.toLowerCase(), gComposeFieldID);
     }
     else {
       aeInterxn.suppressBrowserShortcuts(aEvent, aeConst.DEBUG);
@@ -472,7 +505,7 @@ function initAutocomplete()
     })
     
     $("#clear-search").on("click", aEvent => {
-      $("#clipping-search").val("").focus();
+      $("#clipping-search").val("").trigger("focus");
       $("#num-matches").text("\u00a0");
       
       if (gAutocompleteMenu.isPopupShowing()) {
@@ -482,7 +515,7 @@ function initAutocomplete()
       $("#clear-search").hide();
     });
 
-    $("#clipping-search").focus();
+    $("#clipping-search").trigger("focus");
     $("#clear-search").hide();
   });
 }
@@ -494,7 +527,7 @@ async function initShortcutList()
 
   $("#shortcut-list-toolbar > #paste-clipping").on("click", aEvent => {
     let clippingKey = $("#shortcut-list-content > table > tbody > tr.selected-row td:first-child").text();
-    execShortcut(clippingKey);
+    execShortcut(clippingKey, gComposeFieldID);
   });
 
   $("#shortcut-list-toolbar > #export-shct-list").on("click", aEvent => {
@@ -533,7 +566,7 @@ async function initShortcutList()
       }
     }).on("dblclick", aEvent => {
       let clippingKey = $("#shortcut-list-content > table > tbody > tr.selected-row td:first-child").text();
-      execShortcut(clippingKey);
+      execShortcut(clippingKey, gComposeFieldID);
     });
 
     $(".deck > #shortcut-list").fadeIn("fast");
@@ -573,12 +606,27 @@ function exportShortcutList()
   });
 }
 
-function execShortcut(aShortcutKey)
+function execShortcut(aShortcutKey, aDestComposeFieldID=null)
 {
   messenger.runtime.sendMessage({
     msgID: "paste-shortcut-key",
     shortcutKey: aShortcutKey,
     composeTabID: gComposeTabID,
+    composeFieldID: aDestComposeFieldID,
+  });
+
+  closeDlg();
+}
+
+
+function pasteRecentClipping()
+{
+  messenger.runtime.sendMessage({
+    msgID: "paste-clipping-by-name",
+    clippingID: gRecentClippingID,
+    composeTabID: gComposeTabID,
+    composeFieldID: gComposeFieldID,
+    fromClippingsMgr: false,
   });
 
   closeDlg();

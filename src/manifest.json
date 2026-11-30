@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "__MSG_extNameTB__",
   "description": "__MSG_extDesc__",
-  "version": "7.1.9",
+  "version": "8.0",
   "author": "AE Creations",
   "homepage_url": "https://aecreations.io/clippings/index.php",
   "browser_specific_settings": {
@@ -29,6 +29,7 @@
   ],
 
   "optional_permissions": [
+    "addressBooks",
     "clipboardRead",
     "nativeMessaging"
   ],
@@ -49,6 +50,7 @@
       "scripts/aeClippingSubst.js",
       "scripts/aeCompress.js",
       "scripts/aeVisual.js",
+      "scripts/aePermReqInfo.js",
       "background.js"
     ]
   },
@@ -70,6 +72,13 @@
         "mac": "Alt+Command+V"
       },
       "description": "__MSG_cmdDesc__"
+    },
+    "ae-clippings-add-clipping-to-subject": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "MacCtrl+Alt+V"
+      },
+      "description": "__MSG_cmdSubjDesc__"
     }
   },
 

@@ -3,11 +3,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
+
 let gExtPermStrKeys = {
   clipboardRead: "extPrmClipbdR",
+  addressBooks: "extPrmAddrBk",
 };
 
 let gWndID, gTabID, gOpenerWndID, gExtPerm, gExecActionID;
+let gExecActionData = null;
 
 
 // Page initialization
@@ -20,6 +25,11 @@ $(async () => {
 
   let params = new URLSearchParams(window.location.search);
   gOpenerWndID = params.get("openerWndID");
+
+  let noAction = params.get("noAction") == 1;
+  if (noAction) {
+    $("#ext-perm-req").text(messenger.i18n.getMessage("permReq"));
+  }
 
   await populateRequestedPermission();
   $("#perm-hlp-link").attr("href", aeConst.PERM_HLP_URL);
@@ -36,6 +46,8 @@ $(async () => {
     messenger.tabs.create({url: aEvent.target.href});
   });
 
+  let useAccentColor = await aePrefs.getPref("useAccentColor");
+  aeVisual.enableAccentColor(useAccentColor);
 });
 
 
@@ -47,9 +59,28 @@ async function populateRequestedPermission()
   });
   gExtPerm = resp.extPerm;
   gExecActionID = resp.execActionID;
+  gExecActionData = resp.data;
 
   let strKey = gExtPermStrKeys[gExtPerm];
+  let strKeyDesc = `${strKey}Desc`;
   $("#ext-perm").text(messenger.i18n.getMessage(strKey));
+  $("#ext-perm-desc").text(messenger.i18n.getMessage(strKeyDesc));
+}
+
+
+async function requestPermission() {
+  $("#dlg-btns > button").prop("disabled", true);
+  let permGranted = await messenger.permissions.request({
+    permissions: [gExtPerm],
+  });
+
+  if (permGranted) {
+    await focusOpenerWnd(gExecActionID);
+    closePage();
+  }
+  else {
+    $("#dlg-btns > button").prop("disabled", false);
+  }
 }
 
 
@@ -63,7 +94,8 @@ async function focusOpenerWnd(aExecActionID)
   if (aExecActionID) {
     msg.execActionMsgID = aExecActionID;
   }
-  
+  gExecActionData && Object.assign(msg, gExecActionData);
+
   try {
     await messenger.runtime.sendMessage(msg);
   }
@@ -81,21 +113,12 @@ function closePage()
 
 //
 // Event handlers
+// No keyboard event handlers due to keyboard focus sometimes being ignored in
+// a MailExtension page.
 //
 
 $("#dlg-accept").on("click", async (aEvent) => {
-  $("#dlg-btns > button").prop("disabled", true);
-  let permGranted = await messenger.permissions.request({
-    permissions: [gExtPerm],
-  });
-
-  if (permGranted) {
-    await focusOpenerWnd(gExecActionID);
-    closePage();
-  }
-  else {
-    $("#dlg-btns > button").prop("disabled", false);
-  }
+  await requestPermission();
 });
 
 $("#dlg-cancel").on("click", async (aEvent) => {
@@ -121,9 +144,13 @@ messenger.runtime.onMessage.addListener(aRequest => {
     };
   }
   else if (aRequest.msgID == "reload-perms-req-pg") {
+    gOpenerWndID = aRequest.openerWndID;
     populateRequestedPermission();
     messenger.windows.update(gWndID, {focused: true});
     messenger.tabs.update(gTabID, {active: true});
+  }
+  else if (aRequest.msgID == "toggle-accent-color") {
+    aeVisual.enableAccentColor(aRequest.isEnabled);
   }
 
   if (resp) {

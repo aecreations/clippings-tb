@@ -13,9 +13,9 @@
     --color-main-bkgd: #f9f9fa;
     --color-header-bkgd: radial-gradient(#fff, #f0f0f4);
     --color-tab-cntr-border: #cfcfd8;
-    --color-tab-bkgd-hover: #e0e0e6;
+    --color-tab-bkgd-hover: #f0f0f4;
     --color-tab-bkgd-active: #cfcfd8;
-    --color-tab-bkgd-selected: #f0f0f4;
+    --color-tab-bkgd-selected: #e0e0e6;
     --color-tab-text-active: #0073E0;
     --color-fieldset-border: #d7d7db;
     --color-dlg-fieldset-border: #d7d7db;
@@ -28,41 +28,53 @@
     --color-about-btn: black;
 
     --url-preftab-general: url("../img/pref-general.svg");
+    --url-preftab-general-tb: url("../img/pref-general-tb.svg");
     --url-preftab-general-checked: url("../img/pref-general-checked.svg");
+    --url-preftab-general-checked-tb: url("../img/pref-general-tb.svg");
     --url-preftab-paste: url("../img/pref-paste.svg");
+    --url-preftab-paste-tb: url("../img/pref-paste-tb.svg");
     --url-preftab-paste-checked: url("../img/pref-paste-checked.svg");
+    --url-preftab-paste-checked-tb: url("../img/pref-paste-tb.svg");
     --url-preftab-sync-clippings: url("../img/pref-sync-clippings.svg");
+    --url-preftab-sync-clippings-tb: url("../img/pref-sync-clippings-tb.svg");
     --url-preftab-sync-clippings-checked: url("../img/pref-sync-clippings-checked.svg");
+    --url-preftab-sync-clippings-checked-tb: url("../img/pref-sync-clippings-tb.svg");
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-	--color-bkgd: #1a1a1e;
-	--color-main-border: #2a2a2e;
-	--color-main-border-shadow: #0c0c0d;
-	--color-main-bkgd: #2a2a2e;
-	--color-header-bkgd: #2a2a2e;
-	--color-tab-cntr-border: #5b5b66;
-	--color-tab-bkgd-hover: #52525e;
-	--color-tab-bkgd-active: #5b5b66;
-	--color-tab-bkgd-selected: #4a4a55;
-	--color-tab-text-active: #45a1ff;
-	--color-fieldset-border: #4a4a4f;
-	--color-dlg-fieldset-border: #585858;
-	--color-text-sync-status-on: #30e60b;
-	--color-about-btn-bkgd: #2a2a2e;
-	--color-about-btn-bkgd-hover: #38383d;
-	--color-about-btn-bkgd-active: #4a4a4f;
-	--color-about-btn-border: #4a4a4f;
-	--color-about-btn-border-hover: #b1b1b3;
-	--color-about-btn: #f9f9fa;
+        --color-bkgd: #1a1a1e;
+        --color-main-border: #2a2a2e;
+        --color-main-border-shadow: #0c0c0d;
+        --color-main-bkgd: #2a2a2e;
+        --color-header-bkgd: #2a2a2e;
+        --color-tab-cntr-border: #5b5b66;
+        --color-tab-bkgd-hover: #52525e;
+        --color-tab-bkgd-active: #5b5b66;
+        --color-tab-bkgd-selected: #4a4a55;
+        --color-tab-text-active: #45a1ff;
+        --color-fieldset-border: #4a4a4f;
+        --color-dlg-fieldset-border: #585858;
+        --color-text-sync-status-on: #30e60b;
+        --color-about-btn-bkgd: #2a2a2e;
+        --color-about-btn-bkgd-hover: #38383d;
+        --color-about-btn-bkgd-active: #4a4a4f;
+        --color-about-btn-border: #4a4a4f;
+        --color-about-btn-border-hover: #b1b1b3;
+        --color-about-btn: #f9f9fa;
 
-	--url-preftab-general: url("../img/pref-general-dk.svg");
-	--url-preftab-general-checked: url("../img/pref-general-checked-dk.svg");
-	--url-preftab-paste: url("../img/pref-paste-dk.svg");
-	--url-preftab-paste-checked: url("../img/pref-paste-checked-dk.svg");
-	--url-preftab-sync-clippings: url("../img/pref-sync-clippings-dk.svg");
-	--url-preftab-sync-clippings-checked: url("../img/pref-sync-clippings-checked-dk.svg");
+        --url-preftab-general: url("../img/pref-general-dk.svg");
+        --url-preftab-general-tb: url("../img/pref-general-dk-tb.svg");
+        --url-preftab-general-checked: url("../img/pref-general-checked-dk.svg");
+        --url-preftab-general-checked-tb: url("../img/pref-general-dk-tb.svg");
+        --url-preftab-paste: url("../img/pref-paste-dk.svg");
+        --url-preftab-paste-tb: url("../img/pref-paste-dk-tb.svg");
+        --url-preftab-paste-checked: url("../img/pref-paste-checked-dk.svg");
+        --url-preftab-paste-checked-tb: url("../img/pref-paste-dk-tb.svg");
+        --url-preftab-sync-clippings: url("../img/pref-sync-clippings-dk.svg");
+        --url-preftab-sync-clippings-tb: url("../img/pref-sync-clippings-dk-tb.svg");
+        --url-preftab-sync-clippings-checked: url("../img/pref-sync-clippings-checked-dk.svg");
+        --url-preftab-sync-clippings-checked-tb: url("../img/pref-sync-clippings-dk-tb.svg");
     }
 }
 
@@ -75,7 +87,7 @@ body {
 
 #addon-icon {
     vertical-align: -14px;
-    margin-right: 2px;
+    margin-right: 8px;
     width: 48px;
     height: 48px;
 }
@@ -226,7 +238,7 @@ description {
 }
 
 .tab > button {
-    margin: 0;
+    margin: 0 -4px 0 0;
     padding-top: 40px;
     padding-bottom: 22px;
     padding-left: 6px;
@@ -254,6 +266,10 @@ description {
     box-shadow: none;
 }
 
+body[data-sys-accent="true"] .tab > button:-moz-focusring {
+    box-shadow: none;
+}
+
 .tab > button:-moz-focusring:active {
     margin-top: -2px;
     margin-bottom: -2px;
@@ -272,12 +288,16 @@ description {
     background-color: var(--color-tab-bkgd-selected);
 }
 
+body[data-sys-accent="true"] .tab > button.active-tab {
+    color: var(--color-default-text);
+}
+
 .tab > button:hover {
     background-color: var(--color-tab-bkgd-hover);
 }
 
 .tab > button.active-tab:hover {
-    background-color: var(--color-tab-bkgd-hover);
+    background-color: var(--color-tab-bkgd-selected);
 }
 
 .tab > button:active {
@@ -303,23 +323,48 @@ description {
     background-image: var(--url-preftab-general);
 }
 
+body[data-sys-accent="true"] #preftab-general-btn {
+    background-image: var(--url-preftab-general-tb);
+}
+
 #preftab-general-btn.active-tab {
     background-image: var(--url-preftab-general-checked);
 }
+
+body[data-sys-accent="true"] #preftab-general-btn.active-tab {
+    background-image: var(--url-preftab-general-checked-tb);
+}
+
 #preftab-paste-btn {
     background-image: var(--url-preftab-paste);
+}
+
+body[data-sys-accent="true"] #preftab-paste-btn {
+    background-image: var(--url-preftab-paste-tb);
 }
 
 #preftab-paste-btn.active-tab {
     background-image: var(--url-preftab-paste-checked);
 }
 
+body[data-sys-accent="true"] #preftab-paste-btn.active-tab {
+    background-image: var(--url-preftab-paste-checked-tb);
+}
+
 #preftab-sync-clippings-btn {
     background-image: var(--url-preftab-sync-clippings);
 }
 
+body[data-sys-accent="true"] #preftab-sync-clippings-btn {
+    background-image: var(--url-preftab-sync-clippings-tb);
+}
+
 #preftab-sync-clippings-btn.active-tab {
     background-image: var(--url-preftab-sync-clippings-checked);
+}
+
+body[data-sys-accent="true"] #preftab-sync-clippings-btn.active-tab {
+    background-image: var(--url-preftab-sync-clippings-checked-tb);
 }
 
 #html-paste-options {
@@ -385,9 +430,12 @@ body[data-os="win"] #shct-key-in-menu-opt {
     vertical-align: -1px;
 }
 
-body[data-os="linux"]:not([data-laf="true"]) #backup-reminder-freq,
+body[data-os="linux"]:not([data-laf="true"]) #backup-reminder-freq {
+    vertical-align: -3px;
+}
+
 body[data-os="linux"]:not([data-laf="true"]) #shct-key-in-menu-opt {
-    vertical-align: 3px;
+    vertical-align: 0;
 }
 
 #backup-reminder-freq + label {
@@ -401,9 +449,9 @@ body[data-os="win"] #shct-key-in-menu-opt + label {
     vertical-align: -2px;
 }
 
-body[data-os="linux"]:not([data-laf="true"]) #backup-reminder-freq + label
+body[data-os="linux"]:not([data-laf="true"]) #backup-reminder-freq + label,
 body[data-os="linux"]:not([data-laf="true"]) #shct-key-in-menu-opt + label {
-    vertical-align: 3px;
+    vertical-align: -3px;
 }
 
 body[data-locale="de"] #skip-backup-label {
@@ -424,6 +472,10 @@ body[data-locale="de"] #skip-backup-label {
 
 #wnds-dlgs-settings {
     margin-top: 12px;
+}
+
+body[data-locale="de"] #shct-label {
+    letter-spacing: -0.1px;
 }
 
 #sync-options .description {
@@ -661,8 +713,8 @@ body[data-locale="de"] #request-native-app-conxn-perm-dlg {
 
 #sync-clippings-dlg {
     top: 128px;
-    --width: 530px;
-    --height: 312px;
+    --width: 550px;
+    --height: 336px;
 }
 
 body[data-locale="nl"] #sync-clippings-dlg,
@@ -686,13 +738,15 @@ body[data-locale|="pt"] #sync-clippings-dlg {
     --width: 552px;
 }
 
+/* Style rule used when showing Sync Clippings minimum required version. */
 #sync-clippings-dlg.expanded {
-    height: 334px;
+    height: 358px;
 }
 
 #sync-clippings-dlg fieldset {
     margin-top: 14px;
     margin-left: 0;
+    padding-right: 0;
     border-bottom: 1px solid var(--color-fieldset-border);
 }
 
@@ -710,6 +764,10 @@ body[data-locale|="pt"] #sync-clippings-dlg {
     margin-top: 2px;
     margin-bottom: 4px;
     margin-left: 28px;
+}
+
+body[data-locale="de"] #sync-clippings-dlg #auto-sync-on-new-or-manage-lbl {
+    letter-spacing: -0.45px;
 }
 
 #request-native-app-conxn-perm-dlg .msgbox-icon,
@@ -775,8 +833,9 @@ body[data-os="win"] #sync-clippings-dlg #generic-error .msgbox-icon {
 #request-native-app-conxn-perm-dlg .error-msg,
 #sync-clippings-dlg #sync-cxn-error .error-msg {
     line-height: 1.23;
-    background-color: #fbfb77;
-    color: black;
+    border: 1px solid rgba(164, 127, 0, 0.27);
+    background-color: #fffbd6;
+    color: #15141a;
 }
 
 #sync-clippings-dlg #generic-error .error-msg {

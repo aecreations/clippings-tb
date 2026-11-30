@@ -3,37 +3,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
+
+const CHG_ACCENT_COLOR_DELAY_MS = 500;
+
 let gOS;
-let gDialogs = {};
+let gDlg = {};
 let gIsActivatingSyncClippings = false;
-
-
-// DOM utility
-function sanitizeHTML(aHTMLStr)
-{
-  return DOMPurify.sanitize(aHTMLStr, {SAFE_FOR_JQUERY: true});
-}
-
-
-function capitalize(aString)
-{
-  let rv;
-
-  if (typeof aString != "string") {
-    throw new TypeError("Not a string");
-  }
-  else if (! aString) {
-    rv = "";
-  }
-  else if (aString.length == 1) {
-    rv = aString.toUpperCase();
-  }
-  else {
-    rv = aString[0].toUpperCase().concat(aString.substring(1));
-  }
-
-  return rv;
-}
+let gKeybPasteShct, gSubjectKeybPasteShct;
 
 
 // Options page initialization
@@ -43,12 +21,6 @@ $(async () => {
   let platform = await messenger.runtime.getPlatformInfo();
   document.body.dataset.os = gOS = platform.os;
   aeInterxn.init(gOS);
-
-  if (gOS == "win") {
-    let prefPgTitleWin = messenger.i18n.getMessage("prefsTitleWin");
-    document.title = prefPgTitleWin;
-    $("#pref-pg-hdr-text").text(prefPgTitleWin);
-  }
 
   let tabGeneral = $("#preftab-general-btn");
   tabGeneral.on("click", switchPrefsPanel);
@@ -91,7 +63,7 @@ $(async () => {
   $("#toggle-sync").on("click", async (aEvent) => {
     let syncClippings = await aePrefs.getPref("syncClippings");
     if (syncClippings) {
-      gDialogs.turnOffSync.showModal();
+      gDlg.turnOffSync.showModal();
     }
     else {
       // Check if the optional extension permission "nativeMessaging"
@@ -99,16 +71,16 @@ $(async () => {
       let perms = await messenger.permissions.getAll();
       if (perms.permissions.includes("nativeMessaging")) {
         gIsActivatingSyncClippings = true;
-        gDialogs.syncClippings.showModal();
+        gDlg.syncClippings.showModal();
       }
       else {
-        gDialogs.reqNativeAppConxnPerm.showModal();
+        gDlg.reqNativeAppConxnPerm.showModal();
       }
     }
   });
 
   $("#about-btn").on("click", aEvent => {
-    gDialogs.about.showModal();
+    gDlg.about.showModal();
   });
 
   // About dialog.
@@ -141,19 +113,26 @@ $(async () => {
     aePrefs.setPrefs({ autoLineBreak: aEvent.target.checked });
   });
 
-  let keybPasteKeys = await messenger.runtime.sendMessage({msgID: "get-shct-key-prefix-ui-str"});
-  if (keybPasteKeys) {
-    $("#shortcut-key").prop("checked", prefs.keybdPaste).on("click", aEvent => {
-      aePrefs.setPrefs({keybdPaste: aEvent.target.checked});
-    });
-  }
-  else {
-    // Keyboard shortcut may not be defined if user removed it but didn't set a
-    // new shortcut in Manage Extension Shortcuts.
-    $("#shortcut-key").prop("checked", false).prop("disabled", true);
-  }
+  // Keyboard shortcut for keyboard paste mode.
+  let keybPasteKeys = await messenger.runtime.sendMessage({
+    msgID: "get-shct-key-prefix-ui-str",
+    cmdName: "ae-clippings-paste-clipping",
+  });
   $("#shct-label").text(messenger.i18n.getMessage("prefsShctMode", keybPasteKeys));
-  
+  $("#shortcut-key").prop("checked", prefs.keybdPaste).on("click", async (aEvent) => {
+    await toggleKeyboardShortcutOpt(aEvent, "keybdPaste", "ae-clippings-paste-clipping");
+  });
+
+  // Keyboard shortcut for message subject keyboard paste.
+  let keybPasteSubjKeys = await messenger.runtime.sendMessage({
+    msgID: "get-shct-key-prefix-ui-str",
+    cmdName: "ae-clippings-add-clipping-to-subject",
+  });
+  $("#shct-subj-label").text(messenger.i18n.getMessage("prefsSubjShctMode", keybPasteSubjKeys));
+  $("#shortcut-key-msg-subj").prop("checked", prefs.keybdAddToSubject).on("click", async (aEvent) => {
+    await toggleKeyboardShortcutOpt(aEvent, "keybdAddToSubject", "ae-clippings-add-clipping-to-subject");
+  });
+
   $("#auto-inc-plchldrs-start-val").val(prefs.autoIncrPlchldrStartVal).on("click", aEvent => {
     aePrefs.setPrefs({ autoIncrPlchldrStartVal: aEvent.target.valueAsNumber });
   });
@@ -239,8 +218,20 @@ $(async () => {
     messenger.runtime.sendMessage({msgID: "rebuild-cxt-menu"});
   });
 
+  $("#use-sys-colors").prop("checked", prefs.useAccentColor).on("click", aEvent => {
+    let useAccentColor = aEvent.target.checked;
+    aePrefs.setPrefs({useAccentColor});
+    setTimeout(() => {
+      toggleAccentColor(useAccentColor);
+      messenger.runtime.sendMessage({
+        msgID: "toggle-accent-color",
+        isEnabled: useAccentColor,
+      });
+    }, CHG_ACCENT_COLOR_DELAY_MS);
+  });
+
   $("#wnds-dlgs-settings").on("click", aEvent => {
-    gDialogs.wndsDlgsOpts.showModal();
+    gDlg.wndsDlgsOpts.showModal();
   });
 
   if (prefs.syncClippings) {
@@ -259,10 +250,10 @@ $(async () => {
     if (! perms.permissions.includes("nativeMessaging")) {
       // The "nativeMessaging" extension permission was revoked while
       // Sync Clippings was turned on.
-      gDialogs.reqNativeAppConxnPerm.showModal();
+      gDlg.reqNativeAppConxnPerm.showModal();
       return;
     }
-    gDialogs.syncClippings.showModal();
+    gDlg.syncClippings.showModal();
   });
 
   $("#browse-sync-fldr").on("click", async (aEvent) => {
@@ -282,7 +273,7 @@ $(async () => {
   });
   
   $("#show-sync-help").on("click", aEvent => {
-    gDialogs.syncClippingsHelp.showModal();
+    gDlg.syncClippingsHelp.showModal();
   });
 
   $(".hyperlink").on("click", aEvent => {
@@ -304,6 +295,7 @@ $(async () => {
     "pref-sync-clippings-checked-dk.svg"
   );
   aeVisual.preloadMsgBoxIcons(true);
+  toggleAccentColor(prefs.useAccentColor);
 });
 
 
@@ -338,11 +330,11 @@ function initDialogs()
 {
   $(".msgbox-icon").attr("os", gOS);
   
-  gDialogs.wndsDlgsOpts = new aeDialog("#wnds-dlgs-opts-dlg");
-  gDialogs.wndsDlgsOpts.setProps({
+  gDlg.wndsDlgsOpts = new aeDialog("#wnds-dlgs-opts-dlg");
+  gDlg.wndsDlgsOpts.setProps({
     resetClpMgrWndPos: false,
   });
-  gDialogs.wndsDlgsOpts.onFirstInit = function ()
+  gDlg.wndsDlgsOpts.onFirstInit = function ()
   {   
     if (! ["win", "mac"].includes(gOS)) {
       let os = gOS == "mac" ? "macOS" : capitalize(gOS);
@@ -359,14 +351,14 @@ function initDialogs()
       $("#reset-clpmgr-wnd-pos-ack").css({visibility: "visible"});
     });
   };
-  gDialogs.wndsDlgsOpts.onInit = async function ()
+  gDlg.wndsDlgsOpts.onInit = async function ()
   {
     let prefs = await aePrefs.getAllPrefs();
     $("#auto-pos-wnds").prop("checked", prefs.autoAdjustWndPos);
     $("#clpmgr-save-wnd-pos").prop("checked", prefs.clippingsMgrSaveWndGeom);
     $("#reset-clpmgr-wnd-pos").prop("disabled", !$("#clpmgr-save-wnd-pos").prop("checked"));
   };
-  gDialogs.wndsDlgsOpts.onAccept = async function (aEvent)
+  gDlg.wndsDlgsOpts.onAccept = async function (aEvent)
   {
     let autoAdjustWndPos = $("#auto-pos-wnds").prop("checked");
     let clippingsMgrSaveWndGeom = $("#clpmgr-save-wnd-pos").prop("checked");
@@ -397,22 +389,22 @@ function initDialogs()
 
     this.close();
   };
-  gDialogs.wndsDlgsOpts._purgeSavedClpMgrWndGeom = async function ()
+  gDlg.wndsDlgsOpts._purgeSavedClpMgrWndGeom = async function ()
   {   
     await aePrefs.setPrefs({
       clippingsMgrWndGeom: null,
       clippingsMgrTreeWidth: null,
     });
   };
-  gDialogs.wndsDlgsOpts.onUnload = function ()
+  gDlg.wndsDlgsOpts.onUnload = function ()
   {
     this.resetClpMgrWndPos = false;
     $("#reset-clpmgr-wnd-pos").prop("disabled", false);
     $("#reset-clpmgr-wnd-pos-ack").css({visibility: "hidden"});
   };
 
-  gDialogs.reqNativeAppConxnPerm = new aeDialog("#request-native-app-conxn-perm-dlg");
-  gDialogs.reqNativeAppConxnPerm.onAccept = async function ()
+  gDlg.reqNativeAppConxnPerm = new aeDialog("#request-native-app-conxn-perm-dlg");
+  gDlg.reqNativeAppConxnPerm.onAccept = async function ()
   {
     this.close();
     
@@ -422,19 +414,19 @@ function initDialogs()
 
     if (permGranted) {
       gIsActivatingSyncClippings = true;
-      gDialogs.syncClippings.showModal();
+      gDlg.syncClippings.showModal();
     }
   };
 
-  gDialogs.syncClippings = new aeDialog("#sync-clippings-dlg");
-  gDialogs.syncClippings.setProps({
+  gDlg.syncClippings = new aeDialog("#sync-clippings-dlg");
+  gDlg.syncClippings.setProps({
     oldShowSyncItemsOpt: null,
     oldCheckSyncAppUpdatesOpt: null,
     isCanceled: false,
     lastFocusedElt: null,
   });
 
-  gDialogs.syncClippings._initKeyboardNav = function (aVisibleDeckID, aIsBrwsSyncFldrBtnVisible)
+  gDlg.syncClippings._initKeyboardNav = function (aVisibleDeckID, aIsBrwsSyncFldrBtnVisible)
   {
     let focusableElts = [];
 
@@ -458,22 +450,22 @@ function initDialogs()
     this.initKeyboardNavigation(focusableElts);
   };
 
-  gDialogs.syncClippings.isSyncConnectionError = function ()
+  gDlg.syncClippings.isSyncConnectionError = function ()
   {
     return (this.find("#sync-cxn-error").css("display") == "block");
   };
 
-  gDialogs.syncClippings.onFirstInit = function ()
+  gDlg.syncClippings.onFirstInit = function ()
   {
     $("#no-sync-app-cta").html(sanitizeHTML(messenger.i18n.getMessage("noSyncAppCTA", aeConst.SYNC_CLIPPINGS_DWNLD_URL)));
     $("#sync-fldr-curr-location").on("focus", aEvent => { aEvent.target.select() });
   };
 
-  gDialogs.syncClippings.onInit = async function ()
+  gDlg.syncClippings.onInit = async function ()
   {
     this.isCanceled = false;
-    $("#sync-clippings-dlg .dlg-accept").hide();
-    $("#sync-clippings-dlg .dlg-cancel").text(messenger.i18n.getMessage("btnCancel"));
+    this.find(".dlg-accept").hide();
+    this.find(".dlg-cancel").text(messenger.i18n.getMessage("btnCancel"));
     $("#sync-err-detail").text("");
     
     let deckSyncChk = $("#sync-connection-check");
@@ -539,6 +531,7 @@ function initDialogs()
     $("#sync-helper-app-update-check").prop("checked", prefs.syncHelperCheckUpdates);
     $("#show-only-sync-items").prop("checked", prefs.cxtMenuSyncItemsOnly);
     $("#cmprs-sync-data").prop("checked", prefs.compressSyncData);
+    $("#auto-sync-on-new-or-manage").prop("checked", prefs.autoSyncOnNewOrManage);
 
     this.oldShowSyncItemsOpt = $("#show-only-sync-items").prop("checked");
     this.oldCheckSyncAppUpdatesOpt = $("#sync-helper-app-update-check").prop("checked");
@@ -554,7 +547,7 @@ function initDialogs()
     this._initKeyboardNav("sync-folder-location", isBrwsSyncFldrVisible);
   };
 
-  gDialogs.syncClippings.onAccept = async function ()
+  gDlg.syncClippings.onAccept = async function ()
   {
     let syncFldrPath = $("#sync-fldr-curr-location").val();
 
@@ -563,7 +556,7 @@ function initDialogs()
     syncFldrPath = syncFldrPath.replace(/\"/g, "");
     
     if (! syncFldrPath) {
-      $("#sync-fldr-curr-location").focus();
+      $("#sync-fldr-curr-location").trigger("focus");
       return;
     }
 
@@ -571,6 +564,7 @@ function initDialogs()
       syncHelperCheckUpdates: $("#sync-helper-app-update-check").prop("checked"),
       cxtMenuSyncItemsOnly: $("#show-only-sync-items").prop("checked"),
       compressSyncData: $("#cmprs-sync-data").prop("checked"),
+      autoSyncOnNewOrManage: $("#auto-sync-on-new-or-manage").prop("checked"),
     });
 
     let rebuildClippingsMenu = $("#show-only-sync-items").prop("checked") != this.oldShowSyncItemsOpt;
@@ -644,6 +638,7 @@ function initDialogs()
     messenger.runtime.sendMessage({
       msgID: "refresh-synced-clippings",
       rebuildClippingsMenu,
+      origin: aeConst.ORIGIN_EXT_PREFS,
     });
     
     messenger.runtime.sendMessage({
@@ -654,16 +649,16 @@ function initDialogs()
     this.close();
   };
 
-  gDialogs.syncClippings.onUnload = function ()
+  gDlg.syncClippings.onUnload = function ()
   {
     $("#sync-clippings-dlg").removeClass("expanded");
     $("#cmprs-sync-data-reqmt").text("").hide();
-    gDialogs.syncClippings.isCanceled = true;
+    gDlg.syncClippings.isCanceled = true;
     this.lastFocusedElt?.focus();
   };
   
-  gDialogs.turnOffSync = new aeDialog("#turn-off-sync-clippings-dlg");
-  gDialogs.turnOffSync.onFirstInit = async function () {
+  gDlg.turnOffSync = new aeDialog("#turn-off-sync-clippings-dlg");
+  gDlg.turnOffSync.onFirstInit = async function () {
     this.find(".dlg-btns > .dlg-btn-yes").on("click", async (aEvent) => {
       this.close();
 
@@ -682,11 +677,11 @@ function initDialogs()
         oldSyncFolderID,
       });
 
-      gDialogs.turnOffSyncAck.oldSyncFldrID = oldSyncFolderID;
-      gDialogs.turnOffSyncAck.showModal();
+      gDlg.turnOffSyncAck.oldSyncFldrID = oldSyncFolderID;
+      gDlg.turnOffSyncAck.showModal();
     });
   };
-  gDialogs.turnOffSync.onShow = function ()
+  gDlg.turnOffSync.onShow = function ()
   {
     setTimeout(() => {
       $("#turn-off-sync-clippings-dlg > .dlg-btns > .dlg-accept")[0].focus();
@@ -694,15 +689,15 @@ function initDialogs()
   };
 
 
-  gDialogs.turnOffSyncAck = new aeDialog("#turn-off-sync-clippings-ack-dlg");
-  gDialogs.turnOffSyncAck.setProps({
+  gDlg.turnOffSyncAck = new aeDialog("#turn-off-sync-clippings-ack-dlg");
+  gDlg.turnOffSyncAck.setProps({
     oldSyncFldrID: null,
   });
-  gDialogs.turnOffSyncAck.onInit = function ()
+  gDlg.turnOffSyncAck.onInit = function ()
   {
     $("#delete-sync-fldr").prop("checked", true);
   };
-  gDialogs.turnOffSyncAck.onAfterAccept = function ()
+  gDlg.turnOffSyncAck.onAfterAccept = function ()
   {
     let removeSyncFolder = $("#delete-sync-fldr").prop("checked");
 
@@ -713,11 +708,11 @@ function initDialogs()
     });
   };
 
-  gDialogs.about = new aeDialog("#about-dlg");
-  gDialogs.about.setProps({
+  gDlg.about = new aeDialog("#about-dlg");
+  gDlg.about.setProps({
     extInfo: null,
   });
-  gDialogs.about.onInit = function ()
+  gDlg.about.onInit = function ()
   {
     let diagDeck = $("#about-dlg > .dlg-content #diag-info .deck");
     diagDeck.children("#sync-diag-loading").show();
@@ -741,7 +736,7 @@ function initDialogs()
     this.find("#ext-home-pg").attr("href", this.extInfo.homePgURL);
   };
 
-  gDialogs.about.onShow = async function ()
+  gDlg.about.onShow = async function ()
   {
     let perms = await messenger.permissions.getAll();
     if (perms.permissions.includes("nativeMessaging")) {
@@ -805,12 +800,71 @@ function initDialogs()
     this.find("#sync-diag-detail").show();
   };
 
-  gDialogs.about.onUnload = function ()
+  gDlg.about.onUnload = function ()
   {
     this._dlgElt.removeAttr("data-expanded");
   };
   
-  gDialogs.syncClippingsHelp = new aeDialog("#sync-clippings-help-dlg");
+  gDlg.syncClippingsHelp = new aeDialog("#sync-clippings-help-dlg");
+}
+
+
+async function toggleKeyboardShortcutOpt(aEvent, aPrefName, aCommandName)
+{
+  let pref = {};
+  pref[aPrefName] = aEvent.target.checked;
+  await aePrefs.setPrefs(pref);
+
+  if (aEvent.target.checked) {
+    // Restore the custom keyboard shortcut if the user toggles it back on
+    // immediately after turning it off.
+    if (aCommandName == "ae-clippings-paste-clipping") {
+      if (gKeybPasteShct) {
+        await messenger.commands.update({
+          name: aCommandName,
+          shortcut: gKeybPasteShct,
+        });
+      }
+      else {
+        await messenger.commands.reset(aCommandName);
+      }
+    }
+    else if (aCommandName == "ae-clippings-add-clipping-to-subject") {
+      if (gSubjectKeybPasteShct) {
+        await messenger.commands.update({
+          name: aCommandName,
+          shortcut: gSubjectKeybPasteShct,
+        })
+      }
+      else {
+        await messenger.commands.reset(aCommandName);
+      }
+    }
+  }
+  else {
+    // Save the current custom keyboard shortcut in case the user toggles it
+    // back on immediately afterward.
+    let cmds = await messenger.commands.getAll();
+    let cmd = cmds.find(aCmd => aCmd.name == aCommandName);
+    if (aCommandName == "ae-clippings-paste-clipping") {
+      gKeybPasteShct = cmd.shortcut;
+    }
+    else if (aCommandName == "ae-clippings-add-clipping-to-subject") {
+      gSubjectKeybPasteShct = cmd.shortcut;
+    }
+
+    await messenger.commands.update({
+      name: aCommandName,
+      shortcut: '',
+    });
+  }
+}
+
+
+function toggleAccentColor(aIsEnabled)
+{
+  aeVisual.enableAccentColor(aIsEnabled);
+  document.body.dataset.sysAccent = aIsEnabled;
 }
 
 
@@ -888,10 +942,10 @@ $(window).on("contextmenu", aEvent => {
 
 
 $(window).on("focus", aEvent => {
-  if (gDialogs?.syncClippings?.isOpen() && gDialogs.syncClippings.isSyncConnectionError()) {
+  if (gDlg?.syncClippings?.isOpen() && gDlg.syncClippings.isSyncConnectionError()) {
     // Retry connecting to the Sync Clippings Helper app.
-    gDialogs.syncClippings.close();
-    gDialogs.syncClippings.showModal();
+    gDlg.syncClippings.close();
+    gDlg.syncClippings.showModal();
   }
 });
 
@@ -915,6 +969,33 @@ messenger.runtime.onMessage.addListener(aRequest => {
 // Utilities
 //
 
+function sanitizeHTML(aHTMLStr)
+{
+  return DOMPurify.sanitize(aHTMLStr, {SAFE_FOR_JQUERY: true});
+}
+
+
+function capitalize(aString)
+{
+  let rv;
+
+  if (typeof aString != "string") {
+    throw new TypeError("Not a string");
+  }
+  else if (! aString) {
+    rv = "";
+  }
+  else if (aString.length == 1) {
+    rv = aString.toUpperCase();
+  }
+  else {
+    rv = aString[0].toUpperCase().concat(aString.substring(1));
+  }
+
+  return rv;
+}
+
+
 function gotoURL(aURL, aOpenInTbWnd)
 {
   if (aOpenInTbWnd) {
@@ -923,13 +1004,6 @@ function gotoURL(aURL, aOpenInTbWnd)
   else {
     messenger.windows.openDefaultBrowser(aURL);
   }
-}
-
-
-async function closePage()
-{
-  let tab = await messenger.tabs.getCurrent();
-  messenger.tabs.remove(tab.id);
 }
 
 

@@ -3,6 +3,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
+
 const ROOT_FOLDER_NAME = "clippings-root";
 const WND_SIZE_ADJ_LINUX = 60;
 
@@ -20,6 +23,9 @@ let gSyncClippingsHelperDwnldPgURL;
 let gForceShowFirstTimeBkupNotif = false;
 let gClippingsMgrCleanUpIntvID = null;
 let gIsSyncPushFailed = false;
+let gHiddenCxtMenuItemIDs = new Set();
+let gPermissionReq = new aePermReqInfo();
+let gRecentClippingID = null;
 
 let gClippingsListener = {
   _isImporting: false,
@@ -137,6 +143,8 @@ let gClippingsListener = {
 };
 
 let gSyncClippingsListener = {
+  reloadOrigin: null,
+
   onActivate(aSyncFolderID) {},
 
   onDeactivate(aOldSyncFolderID)
@@ -195,6 +203,17 @@ let gSyncClippingsListener = {
         showSyncDataSizeTooBigNotification();
       }
     }
+
+    let msg = {msgID: "sync-fldr-reload-finished"};
+    if (this.reloadOrigin) {
+      msg.origin = this.reloadOrigin;
+    }
+    try {
+      await browser.runtime.sendMessage(msg);
+    }
+    catch {}
+
+    this.reloadOrigin = null;
   },
 };
 
@@ -222,25 +241,6 @@ let gNewClipping = {
   reset: function () {
     this._name = null;
     this._content = null;
-  }
-};
-
-let gPastePrompt = {
-  _composeTabs: [],
-
-  add(aComposeTabID, aClippingContent)
-  {
-    this._composeTabs[aComposeTabID] = aClippingContent;
-  },
-
-  delete(aComposeTabID)
-  {
-    delete this._composeTabs[aComposeTabID];
-  },
-
-  get(aComposeTabID)
-  {
-    return this._composeTabs[aComposeTabID];
   }
 };
 
@@ -389,6 +389,11 @@ messenger.runtime.onInstalled.addListener(async (aInstall) => {
     if (! aePrefs.hasAlamoSquarePrefs(gPrefs)) {
       log("Initializing 7.1 user preferences.");
       await aePrefs.setAlamoSquarePrefs(gPrefs);
+    }
+
+    if (! aePrefs.hasFortPointPrefs(gPrefs)) {
+      log("Initializing 7.2 user preferences.");
+      await aePrefs.setFortPointPrefs(gPrefs);
 
       // Enable post-update notifications which users can click on to open the
       // What's New page.
@@ -448,13 +453,13 @@ async function init()
 {
   info("Clippings/mx: Initializing integration of MailExtension with host app...");
 
-  let [msgr, platform] = await Promise.all([
+  let [hostApp, platform] = await Promise.all([
     messenger.runtime.getBrowserInfo(),
     messenger.runtime.getPlatformInfo(),
   ]);
     
-  gHostAppName = msgr.name;
-  gHostAppVer = msgr.version;
+  gHostAppName = hostApp.name;
+  gHostAppVer = hostApp.version;
   log(`Clippings/mx: Host app: ${gHostAppName} (version ${gHostAppVer})`);
 
   gOS = platform.os;
@@ -930,18 +935,21 @@ async function purgeFolderItems(aFolderID, aKeepFolder)
 }
 
 
-async function getShortcutKeyPrefixStr()
+async function getShortcutKeyPrefixStr(aCommandName)
 {
-  let rv = "";
+  let rv = '';
   let platform = await messenger.runtime.getPlatformInfo();
   let isMacOS = platform.os == "mac";
-  let [cmd] = await messenger.commands.getAll();
+  let cmds = await messenger.commands.getAll();
+  let cmd = cmds.find(aCmd => aCmd.name == aCommandName);
   let shct = cmd.shortcut;
 
-  if (! shct) {
-    // Keyboard shortcut may not be defined if user removed it but didn't set a
-    // new shortcut in Manage Extension Shortcuts.
-    return rv;
+  if (!shct) {
+    // Keyboard shortcut was unset from extension preferences or
+    // Manage Extension Shortcuts in Add-ons Manager.
+    let manifest = messenger.runtime.getManifest();
+    let defaultShcts = manifest.commands[aCommandName].suggested_key;
+    shct = isMacOS ? defaultShcts.mac : defaultShcts.default;
   }
   
   let keybPasteKey = shct.substring(shct.lastIndexOf("+") + 1);
@@ -951,7 +959,7 @@ async function getShortcutKeyPrefixStr()
     "Home", "End", "PageUp", "PageDown", "Space", "Insert", "Delete",
     "Up", "Down", "Left", "Right"
   ];
-  let localizedKey = "";
+  let localizedKey = '';
 
   if (keys.includes(keybPasteKey)) {
     if (keybPasteKey == "Delete" && isMacOS) {
@@ -981,7 +989,7 @@ async function getShortcutKeyPrefixStr()
     modifiers.push(modPrimary);
   }
   
-  let localizedMods = "";
+  let localizedMods = '';
 
   for (let i = 0; i < modifiers.length; i++) {
     let modifier = modifiers[i];
@@ -1186,7 +1194,7 @@ async function buildContextMenu()
 {
   log("Clippings/mx: buildContextMenu()");
 
-  // Context menu for compose action button.
+  // Context menu for compose action button
   messenger.menus.create({
     id: "ae-clippings-reset-autoincr-plchldrs",
     title: messenger.i18n.getMessage("baMenuResetAutoIncrPlaceholders"),
@@ -1194,13 +1202,9 @@ async function buildContextMenu()
     contexts: ["compose_action"],
   });
 
-  let prefsMnuStrKey = "mnuPrefs";
-  if (gOS == "win") {
-    prefsMnuStrKey = "mnuPrefsWin";
-  }
   messenger.menus.create({
     id: "ae-clippings-prefs",
-    title: messenger.i18n.getMessage(prefsMnuStrKey),
+    title: messenger.i18n.getMessage("mnuPrefsWin"),
     contexts: ["compose_action"],
   });
   messenger.menus.create({
@@ -1211,16 +1215,20 @@ async function buildContextMenu()
     contexts: ["compose_action"],
   });
 
-  // Context menu for composer.
+  // Context menu for composer. Hidden by default to prevent unwanted
+  // flickering when the Thunderbird context menu is opened outside the
+  // compose window.
   messenger.menus.create({
     id: "ae-clippings-new",
     title: messenger.i18n.getMessage("cxtMenuNew"),
-    contexts: ["compose_body"],
+    contexts: ["compose_body", "editable"],
+    visible: false,
   });
   messenger.menus.create({
     id: "ae-clippings-manager",
     title: messenger.i18n.getMessage("cxtMenuOpenClippingsMgr"),
-    contexts: ["compose_body"],
+    contexts: ["compose_body", "editable"],
+    visible: false,
   });
 
   let rootFldrID = aeConst.ROOT_FOLDER_ID;
@@ -1240,13 +1248,19 @@ async function buildContextMenu()
     console.log("buildContextMenu(): Menu data: ");
     console.log(menuData);
   }
+
+  gHiddenCxtMenuItemIDs.add("ae-clippings-new")
+      .add("ae-clippings-manager");
     
   if (menuData.length > 0) {
     messenger.menus.create({
+      id: "ae-clippings-menu-separator",
       type: "separator",
-      contexts: ["compose_body"],
+      contexts: ["compose_body", "editable"],
+      visible: false,
     });
 
+    gHiddenCxtMenuItemIDs.add("ae-clippings-menu-separator");
     buildContextMenuHelper(menuData);
   }
 }
@@ -1259,18 +1273,24 @@ function buildContextMenuHelper(aMenuData)
     let menuItem;
 
     if (menuData.separator) {
+      let sepID = `ae-clippings-menu-separator-${i}`;
       menuItem = {
+        id: sepID,
         type: "separator",
-        contexts: ["compose_body"],
+        contexts: ["compose_body", "editable"],
+        visible: false,
       };
+      gHiddenCxtMenuItemIDs.add(sepID);
     }
     else {
       menuItem = {
         id: menuData.id,
         title: menuData.title,
         icons: menuData.icons,
-        contexts: ["compose_body"],
+        contexts: ["compose_body", "editable"],
+        visible: false,
       };
+      gHiddenCxtMenuItemIDs.add(menuData.id);
     }
 
     if ("parentId" in menuData && menuData.parentId != aeConst.ROOT_FOLDER_ID) {
@@ -1297,6 +1317,7 @@ async function rebuildContextMenu()
 
   gClippingMenuItemIDMap = {};
   gFolderMenuItemIDMap = {};
+  gHiddenCxtMenuItemIDs.clear();
   await initToolsMenuItem();
   await buildContextMenu();
 }
@@ -1618,7 +1639,7 @@ function getClippingsBackupData()
 
 async function openClippingsManager(aBackupMode)
 {
-  let clippingsMgrURL = messenger.runtime.getURL("pages/clippingsMgr.html");
+  let clippingsMgrURL = messenger.runtime.getURL("pages/clippingsMgr/page.html");
 
   let msgrWnd = await messenger.windows.getCurrent();
   clippingsMgrURL += "?openerWndID=" + msgrWnd.id;
@@ -1725,10 +1746,21 @@ function cleanUpClippingsMgr()
 }
 
 
-function newClipping(aComposeTab)
+async function newClipping(aComposeTab, aComposeFieldID, aSelectedText)
 {
-  let injectOpts = {code: `getSelectedText()`};
-  messenger.tabs.executeScript(aComposeTab.id, injectOpts);
+  if (aComposeFieldID == "composeSubject") {
+    if (aSelectedText) {
+      openNewClippingDlg(aSelectedText);
+    }
+    else {
+      let {subject} = await messenger.compose.getComposeDetails(aComposeTab.id);
+      !!subject && openNewClippingDlg(subject);
+    }
+  }
+  else {
+    let injectOpts = {code: `getSelectedText()`};
+    messenger.tabs.executeScript(aComposeTab.id, injectOpts);
+  }
 }
 
 
@@ -1754,11 +1786,13 @@ function openNewClippingDlg(aNewClippingContent)
 }
 
 
-function openKeyboardPasteDlg(aComposeTabID)
+function openKeyboardPasteDlg(aComposeTabID, aAddToSubject)
 {
   let url = messenger.runtime.getURL("pages/keyboardPaste.html?compTabID=" + aComposeTabID);
+  url += `&subj=${aAddToSubject ? 1 : 0}`;
+
   let width = 500;
-  let height = 164;
+  let height = 180;
   if (gOS == "linux") {
     width += WND_SIZE_ADJ_LINUX;
     height += WND_SIZE_ADJ_LINUX;
@@ -1772,9 +1806,13 @@ function openKeyboardPasteDlg(aComposeTabID)
 }
 
 
-function openPlaceholderPromptDlg(aComposeTabID)
+function openPlaceholderPromptDlg(aComposeTabID, aComposeFieldID=null)
 {
   let url = messenger.runtime.getURL("pages/placeholderPrompt.html?compTabID=" + aComposeTabID);
+  if (aComposeFieldID !== null) {
+    url += `&field=${aComposeFieldID}`;
+  }
+
   let width = 536;
   let height = 228;
   if (gOS == "linux") {
@@ -1792,7 +1830,8 @@ function openPlaceholderPromptDlg(aComposeTabID)
 
 function openPasteAsDlg(aComposeTabID)
 {
-  let url = messenger.runtime.getURL(`pages/pasteAs.html?compTabID=${aComposeTabID}`);
+  let accent = gPrefs.useAccentColor ? 1 : 0;
+  let url = messenger.runtime.getURL(`pages/pasteAs.html?compTabID=${aComposeTabID}&accent=${accent}`);
   let width = 440;
   let height = 300;
   if (gOS == "linux") {
@@ -1905,7 +1944,7 @@ async function openDlgWnd(aURL, aWndKey, aWndPpty, aWndType)
     catch (e) {
       gWndIDs[aWndKey] = null;
       openDlgWndHelper();
-    };
+    }
   }
   else {
     openDlgWndHelper();
@@ -1937,6 +1976,15 @@ async function getWndGeometryFromComposeTab()
 }
 
 
+async function hasAddressBookPermission()
+{
+  let perms = await messenger.permissions.getAll();
+  let rv = perms.permissions.includes("addressBooks");
+
+  return rv;
+}
+
+
 async function togglePasteAsQuoted(aComposeTabID)
 {
   let pasteAsQuoted = await messenger.tabs.sendMessage(aComposeTabID, {
@@ -1950,100 +1998,146 @@ async function togglePasteAsQuoted(aComposeTabID)
 }
 
 
-function pasteClippingByID(aClippingID, aComposeTabID)
+function pasteClippingByID(aClippingID, aComposeTabID, aComposeFieldID=null)
 {
   let clippingsDB = aeClippings.getDB();
-  
-  clippingsDB.transaction("r", clippingsDB.clippings, clippingsDB.folders, () => {
-    let clipping = null;
-    
-    clippingsDB.clippings.get(aClippingID).then(aClipping => {
-      if (! aClipping) {
-        throw new Error("Cannot find clipping with ID = " + aClippingID);
-      }
 
-      if (aClipping.parentFolderID == -1) {
-        throw new Error("Attempting to paste a deleted clipping!");
-      }
+  messenger.tabs.get(aComposeTabID).then(aTab => {
+    let wndID = aTab.windowId;
+    gPermissionReq.wndID = wndID;
 
-      clipping = aClipping;
-      log(`Pasting clipping named "${clipping.name}"\nid = ${clipping.id}`);
-        
-      return clippingsDB.folders.get(aClipping.parentFolderID);
-    }).then(aFolder => {
-      let parentFldrName = "";
-      if (aFolder) {
-        parentFldrName = aFolder.name;
-      }
-      else {
-        parentFldrName = ROOT_FOLDER_NAME;
-      }
-      let clippingInfo = {
-        id: clipping.id,
-        name: clipping.name,
-        text: clipping.content,
-        parentFolderName: parentFldrName
-      };
+    clippingsDB.transaction("r", clippingsDB.clippings, clippingsDB.folders, () => {
+      let clipping = null;
 
-      pasteClipping(clippingInfo, aComposeTabID);
+      clippingsDB.clippings.get(aClippingID).then(async (aClipping) => {
+        if (!aClipping) {
+          throw new Error("Cannot find clipping with ID = " + aClippingID);
+        }
+
+        if (aClipping.parentFolderID == -1) {
+          throw new Error("Attempting to paste a deleted clipping!");
+        }
+
+        if (aeClippings.hasContactFirstNamePlaceholder(aClipping.content)) {
+          if (!await hasAddressBookPermission()) {
+            gPermissionReq.set("addressBooks", "paste-clipping-by-id", {
+              clippingID: aClippingID,
+              compTabID: aComposeTabID,
+              compFieldID: aComposeFieldID,
+            });
+            await aeClippings.openPermissionPg(wndID);
+
+            // Paste clipping will resume once user has granted the requested
+            // permission.
+            return null;
+          }
+        }
+
+        clipping = aClipping;
+        info(`Pasting clipping named "${clipping.name}"\nid = ${clipping.id}`);
+        return clippingsDB.folders.get(clipping.parentFolderID);
+
+      }).then(aFolder => {
+        if (aFolder === null) {
+          return;
+        }
+
+        let parentFldrName = "";
+        if (aFolder) {
+          parentFldrName = aFolder.name;
+        }
+        else {
+          parentFldrName = ROOT_FOLDER_NAME;
+        }
+        let clippingInfo = {
+          id: clipping.id,
+          name: clipping.name,
+          text: clipping.content,
+          parentFolderName: parentFldrName
+        };
+
+        gRecentClippingID = clipping.id;
+        pasteClipping(clippingInfo, aComposeTabID, aComposeFieldID);
+      });
+    }).catch(aErr => {
+      console.error("Clippings/wx: pasteClippingByID(): " + aErr);
     });
-  }).catch(aErr => {
-    console.error("Clippings/wx: pasteClippingByID(): " + aErr);
   });
 }
 
 
-function pasteClippingByShortcutKey(aShortcutKey, aComposeTabID)
+function pasteClippingByShortcutKey(aShortcutKey, aComposeTabID, aComposeFieldID)
 {
   let clippingsDB = aeClippings.getDB();
 
-  clippingsDB.transaction("r", clippingsDB.clippings, clippingsDB.folders, () => {
-    let results = clippingsDB.clippings.where("shortcutKey").equals(aShortcutKey.toUpperCase());
-    let clipping = {};
-    
-    results.first().then(aClipping => {
-      if (! aClipping) {
-        log(`Cannot find clipping with shortcut key '${aShortcutKey}'`);
-        return null;
-      }
+  messenger.tabs.get(aComposeTabID).then(aTab => {
+    let wndID = aTab.windowId;
+    gPermissionReq.wndID = wndID;
 
-      if (aClipping.parentFolderID == -1) {
-        throw new Error(`Shortcut key '${aShortcutKey}' is assigned to a deleted clipping!`);
-      }
+    clippingsDB.transaction("r", clippingsDB.clippings, clippingsDB.folders, () => {
+      let results = clippingsDB.clippings.where("shortcutKey").equals(aShortcutKey.toUpperCase());
+      let clipping = null;
 
-      clipping = aClipping;
-      log(`Pasting clipping named "${clipping.name}"\nid = ${clipping.id}`);
+      results.first().then(async (aClipping) => {
+        if (!aClipping) {
+          log(`Cannot find clipping with shortcut key '${aShortcutKey}'`);
+          return null;
+        }
 
-      return clippingsDB.folders.get(aClipping.parentFolderID);
-    }).then(aFolder => {
-      if (aFolder === null) {
-        return;
-      }
+        if (aClipping.parentFolderID == -1) {
+          throw new Error(`Shortcut key '${aShortcutKey}' is assigned to a deleted clipping!`);
+        }
 
-      let parentFldrName = "";
+        if (aeClippings.hasContactFirstNamePlaceholder(aClipping.content)) {
+          if (!await hasAddressBookPermission()) {
+            gPermissionReq.set("addressBooks", "paste-clipping-by-shct-key", {
+              shortcutKey: aShortcutKey,
+              compTabID: aComposeTabID,
+              compFieldID: aComposeFieldID,
+            });
+            await aeClippings.openPermissionPg(wndID);
 
-      if (aFolder) {
-        parentFldrName = aFolder.name;
-      }
-      else {
-        parentFldrName = ROOT_FOLDER_NAME;
-      }
-      let clippingInfo = {
-        id: clipping.id,
-        name: clipping.name,
-        text: clipping.content,
-        parentFolderName: parentFldrName
-      };
+            // Paste clipping will resume once user has granted the requested
+            // permission.
+            return null;
+          }
+        }
 
-      pasteClipping(clippingInfo, aComposeTabID);
+        clipping = aClipping;
+        info(`Pasting clipping named "${clipping.name}", shortcut key "${aShortcutKey}"\nid = ${clipping.id}`);
+        return clippingsDB.folders.get(clipping.parentFolderID);
+
+      }).then(aFolder => {
+        if (aFolder === null) {
+          return;
+        }
+
+        let parentFldrName = "";
+
+        if (aFolder) {
+          parentFldrName = aFolder.name;
+        }
+        else {
+          parentFldrName = ROOT_FOLDER_NAME;
+        }
+        let clippingInfo = {
+          id: clipping.id,
+          name: clipping.name,
+          text: clipping.content,
+          parentFolderName: parentFldrName
+        };
+
+        gRecentClippingID = clipping.id;
+        pasteClipping(clippingInfo, aComposeTabID, aComposeFieldID);
+      });
+    }).catch(aErr => {
+      console.error("Clippings/mx: pasteClippingByShortcutKey(): " + aErr);
     });
-  }).catch(aErr => {
-    console.error("Clippings/mx: pasteClippingByShortcutKey(): " + aErr);
   });
 }
 
 
-async function pasteClipping(aClippingInfo, aComposeTabID)
+async function pasteClipping(aClippingInfo, aComposeTabID, aComposeFieldID=null)
 {
   let processedCtnt = "";
 
@@ -2072,24 +2166,24 @@ async function pasteClipping(aClippingInfo, aComposeTabID)
       let plchldrsWithDefaultVals = aeClippingSubst.getCustomPlaceholderDefaultVals(processedCtnt, aClippingInfo);
       gPlaceholders.set(aClippingInfo.name, plchldrs, plchldrsWithDefaultVals, processedCtnt);
 
-      openPlaceholderPromptDlg(aComposeTabID);
+      openPlaceholderPromptDlg(aComposeTabID, aComposeFieldID);
       return;
     }
   }
 
-  processHTMLFormattedClipping(aClippingInfo.name, processedCtnt, aComposeTabID);
+  processHTMLFormattedClipping(aClippingInfo.name, processedCtnt, aComposeTabID, aComposeFieldID);
 }
 
 
-async function processHTMLFormattedClipping(aClippingName, aClippingContent, aComposeTabID)
+async function processHTMLFormattedClipping(aClippingName, aClippingContent, aComposeTabID, aComposeFieldID=null)
 {
   let isHTMLFormatted = aeClippings.hasHTMLTags(aClippingContent);
   let compInfo = await messenger.compose.getComposeDetails(aComposeTabID);
 
-  if (isHTMLFormatted) {
+  if (isHTMLFormatted && !aComposeFieldID) {
     if (gPrefs.htmlPaste == aeConst.HTMLPASTE_ASK_THE_USER) {
       if (compInfo.isPlainText) {
-        await pasteProcessedClipping(aClippingContent, aComposeTabID, aeConst.HTMLPASTE_AS_IS);
+        await pasteProcessedClipping(aClippingContent, aComposeTabID, aComposeFieldID, aeConst.HTMLPASTE_AS_IS);
       }
       else {
         // Show Paste As HTML format dialog.
@@ -2098,12 +2192,12 @@ async function processHTMLFormattedClipping(aClippingName, aClippingContent, aCo
       }
     }
     else {
-      await pasteProcessedClipping(aClippingContent, aComposeTabID);
+      await pasteProcessedClipping(aClippingContent, aComposeTabID, aComposeFieldID);
     }    
   }
   else {
     // Plain-text clipping.
-    if (gPrefs.htmlPaste == aeConst.HTMLPASTE_ASK_THE_USER) {
+    if (gPrefs.htmlPaste == aeConst.HTMLPASTE_ASK_THE_USER && !aComposeFieldID) {
       let pasteFmtOverride;
       if (compInfo.isPlainText) {
         pasteFmtOverride = aeConst.HTMLPASTE_AS_IS;
@@ -2112,16 +2206,16 @@ async function processHTMLFormattedClipping(aClippingName, aClippingContent, aCo
         // Paste as if it were formatted as HTML to handle line breaks.
         pasteFmtOverride = aeConst.HTMLPASTE_AS_FORMATTED;
       }
-      await pasteProcessedClipping(aClippingContent, aComposeTabID, pasteFmtOverride);
+      await pasteProcessedClipping(aClippingContent, aComposeTabID, aComposeFieldID, pasteFmtOverride);
     }
     else {
-      await pasteProcessedClipping(aClippingContent, aComposeTabID);
+      await pasteProcessedClipping(aClippingContent, aComposeTabID, aComposeFieldID);
     }
   }
 }
 
 
-async function pasteProcessedClipping(aClippingContent, aComposeTabID, aOverridePasteFormat=null)
+async function pasteProcessedClipping(aClippingContent, aComposeTabID, aComposeFieldID=null, aOverridePasteFormat=null)
 {
   // Perform a final check to confirm that the composer represented by
   // aComposeTabID is still open.
@@ -2134,23 +2228,38 @@ async function pasteProcessedClipping(aClippingContent, aComposeTabID, aOverride
   }
 
   let comp = await messenger.compose.getComposeDetails(aComposeTabID);
-  let htmlPaste = aOverridePasteFormat === null ? gPrefs.htmlPaste : aOverridePasteFormat;
-  let pasteAsQuoted = await messenger.tabs.sendMessage(aComposeTabID, {
-    id: "get-paste-as-quoted-pref",
-  });  
 
-  await messenger.tabs.sendMessage(aComposeTabID, {
-    id: "paste-clipping",
-    content: aClippingContent,
-    isPlainText: comp.isPlainText,
-    htmlPaste,
-    autoLineBreak: gPrefs.autoLineBreak,
-    pasteAsQuoted,
-  });
+  if (aComposeFieldID == "composeSubject") {
+    // Add clipping to the subject line.
+    let subject = comp.subject;
+    subject += aClippingContent;
+    await messenger.compose.setComposeDetails(aComposeTabID, {subject});
+  }
+  else {
+    let htmlPaste = aOverridePasteFormat === null ? gPrefs.htmlPaste : aOverridePasteFormat;
+    let pasteAsQuoted = await messenger.tabs.sendMessage(aComposeTabID, {
+      id: "get-paste-as-quoted-pref",
+    });
+
+    await messenger.tabs.sendMessage(aComposeTabID, {
+      id: "paste-clipping",
+      content: aClippingContent,
+      isPlainText: comp.isPlainText,
+      htmlPaste,
+      autoLineBreak: gPrefs.autoLineBreak,
+      pasteAsQuoted,
+    });
+  }
 
   if (gPrefs.setDirtyFlag) {
     messenger.compose.setComposeDetails(aComposeTabID, {isModified: true});
   }
+}
+
+
+function resetRecentClipping()
+{
+  gRecentClippingID = null;
 }
 
 
@@ -2224,7 +2333,8 @@ async function alertEx(aMessageName, aUsePopupWnd=false)
   let message = messenger.i18n.getMessage(aMessageName);
   info("Clippings/mx: " + message);
 
-  let url = "pages/msgbox.html?msgid=" + aMessageName;
+  let accent = gPrefs.useAccentColor ? 1 : 0;
+  let url = `pages/msgbox.html?msgid=${aMessageName}&accent=${accent}`;
 
   // Center the common message box popup within originating composer window,
   // both horizontally and vertically.
@@ -2300,42 +2410,98 @@ messenger.commands.onCommand.addListener(async (aCmdName, aTab) => {
   }
 
   if (aCmdName == "ae-clippings-paste-clipping") {
-    gPrefs.keybdPaste && openKeyboardPasteDlg(aTab.id);
+    gPrefs.keybdPaste && openKeyboardPasteDlg(aTab.id, false);
+  }
+  else if (aCmdName == "ae-clippings-add-clipping-to-subject") {
+    gPrefs.keybdAddToSubject && openKeyboardPasteDlg(aTab.id, true);
+  }
+});
+
+messenger.commands.onChanged.addListener(aChangeInfo => {
+  // Handle changes to keyboard shortcut for activating keyboard paste mode
+  // when initiated in or outside of extension preferences page.
+  if (aChangeInfo.name == "ae-clippings-paste-clipping") {
+    aePrefs.setPrefs({keyboardPaste: aChangeInfo.newShortcut != ''});
+  }
+  else if (aChangeInfo.name == "ae-clippings-add-clipping-to-subject") {
+    aePrefs.setPrefs({keybdAddToSubject: aChangeInfo.newShortcut != ''});
   }
 });
 
 
 messenger.menus.onShown.addListener(async (aInfo, aTab) => {
-  if (aTab.type != "messageCompose" || !aInfo.contexts.includes("compose_action")) {
-    return;
+  async function showClippingsMenu()
+  {
+    let updates = [];
+    for (let id of gHiddenCxtMenuItemIDs) {
+      if (id == "ae-tools-clippings-mgr") {
+        continue;  // Skip the Tools menu item.
+      }
+
+      let menuUpd = await messenger.menus.update(id, {visible: true});
+      updates.push(menuUpd);
+    }
+    await Promise.all(updates);
   }
 
-  let menuInstID = gNextMenuInstID++;
-  gLastMenuInstID = menuInstID;
+  if (aTab.type == "messageCompose") {
+    if (aInfo.contexts.includes("compose_action")) {
+      let menuInstID = gNextMenuInstID++;
+      gLastMenuInstID = menuInstID;
 
-  let showPastePrmpt = await messenger.tabs.sendMessage(aTab.id, {id: "get-paste-as-quoted-pref"});
+      let showPastePrmpt = await messenger.tabs.sendMessage(aTab.id, {id: "get-paste-as-quoted-pref"});
 
-  // Check if the menu is still shown when the above async call finished.
-  if (menuInstID != gLastMenuInstID) {
-    return;
+      // Check if the menu is still shown when the above async call finished.
+      if (menuInstID != gLastMenuInstID) {
+        return;
+      }
+
+      messenger.menus.update("ae-clippings-paste-as-quoted", {
+        checked: showPastePrmpt,
+      });
+    }
+    else if (aInfo.contexts.includes("compose_body")) {
+      await showClippingsMenu();
+
+      // Reset enabled status on the "New" command in case it was disabled
+      // when last shown from the subject field.
+      await messenger.menus.update("ae-clippings-new", {enabled: true});
+    }
+    else if (aInfo.contexts.includes("editable")) {
+      // Show Clippings submenu in the subject line.
+      if (aInfo.fieldId == "composeSubject") {
+        await showClippingsMenu();
+
+        // Disable the "New" command if the subject field is empty.
+        let {subject} = await messenger.compose.getComposeDetails(aTab.id);
+        await messenger.menus.update("ae-clippings-new", {
+          enabled: !!subject,
+        });
+      }
+      else {
+        return;
+      }
+    }
   }
 
-  messenger.menus.update("ae-clippings-paste-as-quoted", {
-    checked: showPastePrmpt,
-  });
   messenger.menus.refresh();
 });
 
 
-messenger.menus.onHidden.addListener(() => {
+messenger.menus.onHidden.addListener(async () => {
   gLastMenuInstID = 0;
+
+  for (let menuID of gHiddenCxtMenuItemIDs) {
+    await messenger.menus.update(menuID, {visible: false});
+  }
 });
 
 
 messenger.menus.onClicked.addListener((aInfo, aTab) => {
   switch (aInfo.menuItemId) {
   case "ae-clippings-new":
-    newClipping(aTab);
+    let selectedText = aInfo.fieldId == "composeSubject" ? aInfo.selectionText : null;
+    newClipping(aTab, aInfo.fieldId, selectedText);
     break;
 
   case "ae-clippings-manager":
@@ -2354,7 +2520,7 @@ messenger.menus.onClicked.addListener((aInfo, aTab) => {
   default:
     if (aInfo.menuItemId.startsWith("ae-clippings-clipping-")) {
       let id = Number(aInfo.menuItemId.substring(aInfo.menuItemId.lastIndexOf("-") + 1, aInfo.menuItemId.indexOf("_")));
-      pasteClippingByID(id, aTab.id);
+      pasteClippingByID(id, aTab.id, aInfo.fieldId);
     }
     else if (aInfo.menuItemId.startsWith("ae-clippings-reset-autoincr-")) {
       let plchldr = aInfo.menuItemId.substr(28);
@@ -2457,7 +2623,7 @@ messenger.runtime.onMessage.addListener(aRequest => {
     }
     messenger.tabs.get(aRequest.composeTabID).then(aTab => {
       if (aTab.type == "messageCompose") {
-        pasteClippingByShortcutKey(aRequest.shortcutKey, aTab.id);
+        pasteClippingByShortcutKey(aRequest.shortcutKey, aTab.id, aRequest.composeFieldID);
       }
     }).catch(aErr => {
       warn("Clippings/mx: Can't find compose tab " + aRequest.composeTabID);
@@ -2467,7 +2633,7 @@ messenger.runtime.onMessage.addListener(aRequest => {
   case "paste-clipping-by-name":
     messenger.tabs.get(aRequest.composeTabID).then(aTab => {
       if (aTab.type == "messageCompose") {
-        pasteClippingByID(aRequest.clippingID, aRequest.composeTabID);
+        pasteClippingByID(aRequest.clippingID, aRequest.composeTabID, aRequest.composeFieldID);
       }
     }).catch(aErr => {
       warn("Clippings/mx: Can't find compose tab " + aRequest.composeTabID);
@@ -2481,7 +2647,7 @@ messenger.runtime.onMessage.addListener(aRequest => {
       }
 
       processHTMLFormattedClipping(
-        aRequest.clippingName, aRequest.processedContent, aRequest.composeTabID
+        aRequest.clippingName, aRequest.processedContent, aRequest.composeTabID, aRequest.composeFieldID
       );
     }).catch(aErr => {
       warn("Clippings/mx: Can't find compose tab " + aRequest.composeTabID);
@@ -2491,7 +2657,7 @@ messenger.runtime.onMessage.addListener(aRequest => {
   case "paste-clipping-usr-fmt":
     return Promise.resolve(
       pasteProcessedClipping(
-        aRequest.processedContent, aRequest.composeTabID, aRequest.pasteFormat
+        aRequest.processedContent, aRequest.composeTabID, null, aRequest.pasteFormat
       )
     );
 
@@ -2502,9 +2668,16 @@ messenger.runtime.onMessage.addListener(aRequest => {
   case "close-paste-as-dlg":
     gWndIDs.pasteAs = null;
     break;
-    
+
+  case "get-recent-clipping":
+    return Promise.resolve(gRecentClippingID);
+
+  case "reset-recent-clipping":
+    resetRecentClipping();
+    break;
+
   case "get-shct-key-prefix-ui-str":
-    return Promise.resolve(getShortcutKeyPrefixStr());
+    return Promise.resolve(getShortcutKeyPrefixStr(aRequest.cmdName));
 
   case "clear-backup-notifcn-intv":
     return clearBackupNotificationInterval();
@@ -2524,6 +2697,9 @@ messenger.runtime.onMessage.addListener(aRequest => {
     return enableSyncClippings(aRequest.isEnabled);
 
   case "refresh-synced-clippings":
+    if (aRequest.origin) {
+      gSyncClippingsListener.reloadOrigin = aRequest.origin;
+    }
     refreshSyncedClippings(aRequest.rebuildClippingsMenu).catch(aErr => {});
     break;
 
@@ -2590,7 +2766,28 @@ messenger.runtime.onMessage.addListener(aRequest => {
   case "import-finished":
     gClippingsListener.importFinished(aRequest.isSuccess);
     break;
-    
+
+  case "get-perm-req-key":
+    if (aRequest.opener == gPermissionReq.wndID) {
+      let resp = gPermissionReq.get();
+      gPermissionReq.clear();
+      return Promise.resolve(resp);
+    }
+    break;
+
+  case "focus-ext-window":
+    if (aRequest.wndID == gPermissionReq.wndID) {
+      messenger.windows.update(gPermissionReq.wndID, {focused: true});
+
+      if (aRequest.execActionMsgID == "paste-clipping-by-id") {
+        pasteClippingByID(aRequest.clippingID, aRequest.compTabID, aRequest.compFieldID);
+      }
+      else if (aRequest.execActionMsgID == "paste-clipping-by-shct-key") {
+        pasteClippingByShortcutKey(aRequest.shortcutKey, aRequest.compTabID, aRequest.compFieldID);
+      }
+    }
+    break;
+
   default:
     break;
   }

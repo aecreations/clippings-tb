@@ -3,6 +3,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
 
 const WNDH_NORMAL = 410;
 const WNDH_NORMAL_WINDOWS = 434;
@@ -15,10 +17,9 @@ const DLG_HEIGHT_ADJ_LOCALE_DE = 10;
 let gEnvInfo;
 let gClippingsDB = null;
 let gParentFolderID = aeConst.ROOT_FOLDER_ID;
-let gSrcURL = "";
 let gCreateInFldrMenu;
 let gFolderPickerPopup;
-let gNewFolderDlg, gPreviewDlg, gSyncErrMsgBox;
+let gNewFolderDlg, gPreviewDlg, gSyncErrMsgBox, gSyncProgressBar;
 let gPrefs;
 let gSyncedFldrIDs = new Set();
 
@@ -34,7 +35,7 @@ $(async () => {
   catch (e) {
     showInitError();
     return;
-  };
+  }
 
   gEnvInfo = await messenger.runtime.sendMessage({msgID: "get-env-info"});
 
@@ -59,24 +60,15 @@ $(async () => {
   
   $("#clipping-text").attr("placeholder", messenger.i18n.getMessage("clipMgrContentHint"));
   
-  messenger.runtime.sendMessage({
-    msgID: "init-new-clipping-dlg"
-  }).then(aResp => {
-    if (! aResp) {
-      console.warn("Clippings/mx::new.js: No response was received from the background script!");
-      return;
-    }
-
-    let clippingName = $("#clipping-name")[0];
-    clippingName.value = aResp.name;
-    clippingName.focus();
+  let newClipping = await messenger.runtime.sendMessage({msgID: "init-new-clipping-dlg"});
+  let clippingName = $("#clipping-name")[0];
+  clippingName.value = newClipping.name;
+  clippingName.focus();
     
-    $("#clipping-text").val(aResp.content).attr("spellcheck", aResp.checkSpelling)
-      .focus(aEvent => {
-        aEvent.target.select();
-      });
-    gSrcURL = aResp.url || "";
-  });
+  $("#clipping-text").val(newClipping.content).attr("spellcheck", newClipping.checkSpelling)
+    .focus(aEvent => {
+      aEvent.target.select();
+    });
 
   $("#clipping-name").focus(aEvent => {
     aEvent.target.select();
@@ -90,7 +82,42 @@ $(async () => {
   });
 
   initDialogs();
-  initFolderPicker();
+
+  if (gPrefs.syncClippings) {
+    if (gPrefs.autoSyncOnNewOrManage) {
+      let pingResp;
+      try {
+        pingResp = await browser.runtime.sendMessage({msgID: "ping-clippings-mgr"});
+      }
+      catch {}
+      if (pingResp) {
+        // Skip automatic sync if Clippings Manager is open in order to prevent
+        // potential conflicts.
+        initFolderPicker();
+        await initSyncItemsIDLookupList();
+      }
+      else {
+        await browser.runtime.sendMessage({msgID: "refresh-synced-clippings"});
+
+        let afterSyncFldrReloadDelay = gPrefs.afterSyncFldrReloadDelay;
+        gSyncProgressBar.showModal(false);
+
+        setTimeout(async () => {
+          gSyncProgressBar.close();
+          await initSyncItemsIDLookupList();
+          initFolderPicker();
+        }, afterSyncFldrReloadDelay);
+      }
+    }
+    else {
+      await initSyncItemsIDLookupList();
+      initFolderPicker();
+    }
+  }
+  else {
+    initFolderPicker();
+  }
+
   initLabelPicker();
   initShortcutKeyMenu();
 
@@ -110,6 +137,7 @@ $(async () => {
     "tree-fldr-open-dk.svg",
     "tree-fldr-close-dk.svg"
   );
+  aeVisual.enableAccentColor(gPrefs.useAccentColor);
 
   aeInterxn.init(gEnvInfo.os);
   if (gPrefs.defDlgBtnFollowsFocus) {
@@ -191,11 +219,11 @@ $(window).on("keydown", aEvent => {
       if (aeDialog.isOpen()) {
         // New Folder modal lightbox.
         gNewFolderDlg.selectAndCloseFolderPicker();
-        $("#new-folder-dlg-fldr-picker-mnubtn").focus();
+        $("#new-folder-dlg-fldr-picker-mnubtn").trigger("focus");
       }
       else {
         selectAndCloseFolderPicker();
-        $("#new-clipping-fldr-picker-menubtn").focus();
+        $("#new-clipping-fldr-picker-menubtn").trigger("focus");
       }
 
       return;
@@ -219,11 +247,11 @@ $(window).on("keydown", aEvent => {
       if (aeDialog.isOpen()) {
         // New Folder modal lightbox.
         gNewFolderDlg.closeFolderPicker();
-        $("#new-folder-dlg-fldr-picker-mnubtn").focus();
+        $("#new-folder-dlg-fldr-picker-mnubtn").trigger("focus");
       }
       else {
         closeFolderPicker();
-        $("#new-clipping-fldr-picker-menubtn").focus();
+        $("#new-clipping-fldr-picker-menubtn").trigger("focus");
       }
 
       return;
@@ -324,7 +352,7 @@ function initDialogs()
   gNewFolderDlg.selectAndCloseFolderPicker = function ()
   {
     let fldrPickerTree = gNewFolderDlg.fldrTree.getTree();
-    selectedFldrNodeKey = fldrPickerTree.activeNode.key;
+    let selectedFldrNodeKey = fldrPickerTree.activeNode.key;
     let fldrData = {
       node: {
         key: selectedFldrNodeKey,
@@ -417,7 +445,7 @@ function initDialogs()
 
   gNewFolderDlg.onShow = function ()
   {
-    $("#new-fldr-name").select().focus();
+    $("#new-fldr-name").trigger("select").trigger("focus");
   };
   
   gNewFolderDlg.onAccept = function (aEvent)
@@ -536,6 +564,7 @@ function initDialogs()
   };
 
   gSyncErrMsgBox = new aeDialog("#sync-fldr-full-error-msgbox");
+  gSyncProgressBar = new aeDialog("#sync-progress");
 }
 
 
@@ -653,7 +682,7 @@ function selectFolder(aFolderData)
 function selectAndCloseFolderPicker()
 {
   let fldrPickerTree = gFolderPickerPopup.getTree();
-  selectedFldrNodeKey = fldrPickerTree.activeNode.key;
+  let selectedFldrNodeKey = fldrPickerTree.activeNode.key;
   let fldrData = {
     node: {
       key: selectedFldrNodeKey,
@@ -687,7 +716,10 @@ async function initShortcutKeyMenu()
     }
   });
 
-  let keybPasteKeys = await messenger.runtime.sendMessage({msgID: "get-shct-key-prefix-ui-str"});
+  let keybPasteKeys = await messenger.runtime.sendMessage({
+    msgID: "get-shct-key-prefix-ui-str",
+    cmdName: "ae-clippings-paste-clipping",
+  });
   let tooltip = messenger.i18n.getMessage("shctKeyHintTB", keybPasteKeys);
   $("#shct-key-tooltip-text").attr("title", tooltip);
 }
@@ -952,6 +984,9 @@ messenger.runtime.onMessage.addListener(aRequest => {
   if (aRequest.msgID == "ping-new-clipping-dlg") {
     let resp = {isOpen: true};
     return Promise.resolve(resp);
+  }
+  else if (aRequest.msgID == "toggle-accent-color") {
+    aeVisual.enableAccentColor(aRequest.isEnabled);
   }
 });
 

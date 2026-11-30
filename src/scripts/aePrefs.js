@@ -50,6 +50,9 @@ let aePrefs = function () {
     logSyncDataSize: false,
     setDirtyFlag: true,
     newExtPermRequestFlow: true,
+    autoSyncOnNewOrManage: false,
+    keybdAddToSubject: true,
+    useAccentColor: true,
 
     // Deprecated prefs - these will be removed during extension upgrade.
     clippingsMgrMinzWhenInactv: null,
@@ -219,6 +222,23 @@ let aePrefs = function () {
 
       delete aPrefs.clippingsMgrAutoShowStatusBar;
       await this._removePrefs("clippingsMgrAutoShowStatusBar");
+    },
+
+    hasFortPointPrefs(aPrefs)
+    {
+      // Version 8.0
+      return ("autoSyncOnNewOrManage" in aPrefs);
+    },
+
+    async setFortPointPrefs(aPrefs)
+    {
+      let newPrefs = {
+        autoSyncOnNewOrManage: false,
+        keybdAddToSubject: true,
+        useAccentColor: true,
+      };
+
+      await this._addPrefs(aPrefs, newPrefs);
     },
 
     

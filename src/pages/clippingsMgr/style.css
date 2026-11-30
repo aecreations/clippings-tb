@@ -2,13 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-@import url("../lib/fancytree/skin-win8/ui.fancytree.min.css");
-@import url("../lib/contextMenu/jquery.contextMenu.css");
-@import url("../style/laf.css");
-@import url("../style/lightbox.css");
-@import url("../style/clippingsTree.css");
-@import url("../style/clippingLabelPicker.css");
-@import url("../style/searchbox.css");
+@import url("../../lib/fancytree/skin-win8/ui.fancytree.min.css");
+@import url("../../lib/contextMenu/jquery.contextMenu.css");
+@import url("../../style/laf.css");
+@import url("../../style/lightbox.css");
+@import url("../../style/clippingsTree.css");
+@import url("../../style/clippingLabelPicker.css");
+@import url("../../style/searchbox.css");
 
 
 :root {
@@ -52,119 +52,121 @@
     --color-cxtmenu-separator: #e6e6e6;
     --color-dlg-fieldset-border: #b1b1b1;
 
-    --url-contextmenu-checked-img: url("../img/checked.svg");
-    --url-contextmenu-submenu-arrow: url("../img/submenu-arrow.svg");
-    --url-toolbar-btn-img-newClipping: url("../img/newClipping.svg");
-    --url-toolbar-btn-img-newClipping-active: url("../img/newClipping.svg");
-    --url-toolbar-btn-img-newClipping-hover: url("../img/newClipping_hover.svg");
-    --url-toolbar-btn-img-newFolder: url("../img/newFolder.svg");
-    --url-toolbar-btn-img-newFolder-active: url("../img/newFolder.svg");
-    --url-toolbar-btn-img-newFolder-hover: url("../img/newFolder_hover.svg");
-    --url-toolbar-btn-img-move: url("../img/moveTo.svg");
-    --url-toolbar-btn-img-move-active: url("../img/moveTo.svg");
-    --url-toolbar-btn-img-move-hover: url("../img/moveTo_hover.svg");
-    --url-toolbar-btn-img-delete: url("../img/delete.svg");
-    --url-toolbar-btn-img-delete-active: url("../img/delete.svg");
-    --url-toolbar-btn-img-delete-hover: url("../img/delete_hover.svg");
-    --url-toolbar-btn-img-undo: url("../img/undo.svg");
-    --url-toolbar-btn-img-undo-hover: url("../img/undo_hover.svg");
-    --url-toolbar-btn-img-undo-active: url("../img/undo.svg");
-    --url-toolbar-btn-img-tools: url("../img/options.svg");
-    --url-toolbar-btn-img-tools-hover: url("../img/options_hover.svg");
-    --url-toolbar-btn-img-tools-active: url("../img/options_hover.svg");
-    --url-toolbar-btn-img-tools-menu-open: url("../img/options_menuopen.svg");
-    --url-toolbar-btn-img-dropdown: url("../img/drop-down.svg");
-    --url-toolbar-btn-img-shct-keys: url("../img/shctkeys.svg");
-    --url-toolbar-btn-img-shct-keys-hover: url("../img/shctkeys_hover.svg");
-    --url-toolbar-btn-img-shct-keys-active: url("../img/shctkeys.svg");
-    --url-toolbar-btn-img-help: url("../img/help.svg");
-    --url-toolbar-btn-img-help-hover: url("../img/help_hover.svg");
-    --url-toolbar-btn-img-help-active: url("../img/help.svg");
-    --url-toolbar-btn-img-customPlchldr: url("../img/customPlchldr.svg");
-    --url-toolbar-btn-img-customPlchldr-hover: url("../img/customPlchldr_hover.svg");
-    --url-toolbar-btn-img-autoIncPlchldr: url("../img/numericPlchldr.svg");
-    --url-toolbar-btn-img-autoIncPlchldr-hover: url("../img/numericPlchldr_hover.svg");
-    --url-icon-synced-clippings-fldr: url("../img/synced-clippings.svg");
-    --url-icon-synced-clippings-readonly-fldr: url("../img/synced-clippings-readonly.svg");
+    --url-contextmenu-checked-img: url("../../img/checked.svg");
+    --url-contextmenu-submenu-arrow: url("../../img/submenu-arrow.svg");
+    --url-toolbar-btn-img-newClipping: url("../../img/newClipping.svg");
+    --url-toolbar-btn-img-newClipping-active: url("../../img/newClipping.svg");
+    --url-toolbar-btn-img-newClipping-hover: url("../../img/newClipping_hover.svg");
+    --url-toolbar-btn-img-newFolder: url("../../img/newFolder.svg");
+    --url-toolbar-btn-img-newFolder-active: url("../../img/newFolder.svg");
+    --url-toolbar-btn-img-newFolder-hover: url("../../img/newFolder_hover.svg");
+    --url-toolbar-btn-img-move: url("../../img/moveTo.svg");
+    --url-toolbar-btn-img-move-active: url("../../img/moveTo.svg");
+    --url-toolbar-btn-img-move-hover: url("../../img/moveTo_hover.svg");
+    --url-toolbar-btn-img-delete: url("../../img/delete.svg");
+    --url-toolbar-btn-img-delete-active: url("../../img/delete.svg");
+    --url-toolbar-btn-img-delete-hover: url("../../img/delete_hover.svg");
+    --url-toolbar-btn-img-undo: url("../../img/undo.svg");
+    --url-toolbar-btn-img-undo-hover: url("../../img/undo_hover.svg");
+    --url-toolbar-btn-img-undo-active: url("../../img/undo.svg");
+    --url-toolbar-btn-img-tools: url("../../img/options.svg");
+    --url-toolbar-btn-img-tools-hover: url("../../img/options_hover.svg");
+    --url-toolbar-btn-img-tools-active: url("../../img/options_hover.svg");
+    --url-toolbar-btn-img-tools-menu-open: url("../../img/options_menuopen.svg");
+    --url-toolbar-btn-img-dropdown: url("../../img/drop-down.svg");
+    --url-toolbar-btn-img-shct-keys: url("../../img/shctkeys.svg");
+    --url-toolbar-btn-img-shct-keys-hover: url("../../img/shctkeys_hover.svg");
+    --url-toolbar-btn-img-shct-keys-active: url("../../img/shctkeys.svg");
+    --url-toolbar-btn-img-help: url("../../img/help.svg");
+    --url-toolbar-btn-img-help-hover: url("../../img/help_hover.svg");
+    --url-toolbar-btn-img-help-active: url("../../img/help.svg");
+    --url-toolbar-btn-img-customPlchldr: url("../../img/customPlchldr.svg");
+    --url-toolbar-btn-img-customPlchldr-hover: url("../../img/customPlchldr_hover.svg");
+    --url-toolbar-btn-img-autoIncPlchldr: url("../../img/numericPlchldr.svg");
+    --url-toolbar-btn-img-autoIncPlchldr-hover: url("../../img/numericPlchldr_hover.svg");
+    --url-icon-synced-clippings-fldr: url("../../img/synced-clippings.svg");
+    --url-icon-synced-clippings-readonly-fldr: url("../../img/synced-clippings-readonly.svg");
+    --url-icon-search-reset: url("../../img/search-reset.svg");
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-	--color-bkgd: #2a2a2e;
-	--color-default-text: #f9f9fa;
-	--color-disabled-text: rgba(249, 249, 250, 0.4);
-	--color-textbox-bkgd: #0c0c0d;
-	--color-listbox-bkgd: #202023;
-	--color-not-synced-items-text: rgba(180, 180, 180, 0.4);
-	--color-not-synced-items-selected-text: #b1b1b3;
-	--color-main-toolbar-bkgd: #38383d;
-	--color-main-toolbar-text: #f9f9fa;
-	--color-main-toolbar-border: #4a4a4f;
-	--color-plchldr-toolbar-bkgd: #38383d;
-	--color-plchldr-toolbar-text: #f9f9fa;
-	--color-toolbarbtn-hover-bkgd: #737373;
-	--color-toolbarbtn-active-bkgd: #b1b1b3;
-	--color-toolbar-menubtn-open: #737373;
-	--color-tree-splitter: #4a4a4f;
-	--color-tree-splitter-border: #4a4a4f;
-	--color-clippings-tree-bkgd: #202023;
-	--color-folder-only-bkgd: #2a2a2e;
-	--color-item-properties-textbox-border: transparent;
-	--color-details-pane-bkgd: #2a2a2e;
-	--color-details-pane-btn-bkgd: #4a4a4f;
-	--color-details-pane-btn-hover-bkgd: #737373;
-	--color-details-pane-btn-border: 1px solid #737373;
-	--color-details-pane-btn-text: #f9f9fa;
-	--color-statusbar-bkgd: #4a4a4f;
-	--color-th-bkgd: #4a4a4f;
-	--color-th-border: #737373;
-	--color-cxtmenu-bkgd: #4a4a4f;
-	--color-cxtmenu-border: #38383d;
-	--color-cxtmenu-text: #f9f9fa;
-	--color-cxtmenu-menuitem-active-bkgd: #737373;
-	--color-cxtmenu-menuitem-hover-bkgd: #606060;
-	--color-cxtmenu-menuitem-hover-text: #fff;
-	--color-cxtmenu-separator: #737373;
-	--color-dlg-fieldset-border: #585858;
+        --color-bkgd: #2a2a2e;
+        --color-default-text: #f9f9fa;
+        --color-disabled-text: rgba(249, 249, 250, 0.4);
+        --color-textbox-bkgd: #0c0c0d;
+        --color-listbox-bkgd: #202023;
+        --color-not-synced-items-text: rgba(180, 180, 180, 0.4);
+        --color-not-synced-items-selected-text: #b1b1b3;
+        --color-main-toolbar-bkgd: #38383d;
+        --color-main-toolbar-text: #f9f9fa;
+        --color-main-toolbar-border: #4a4a4f;
+        --color-plchldr-toolbar-bkgd: #38383d;
+        --color-plchldr-toolbar-text: #f9f9fa;
+        --color-toolbarbtn-hover-bkgd: #737373;
+        --color-toolbarbtn-active-bkgd: #b1b1b3;
+        --color-toolbar-menubtn-open: #737373;
+        --color-tree-splitter: #4a4a4f;
+        --color-tree-splitter-border: #4a4a4f;
+        --color-clippings-tree-bkgd: #202023;
+        --color-folder-only-bkgd: #2a2a2e;
+        --color-item-properties-textbox-border: transparent;
+        --color-details-pane-bkgd: #2a2a2e;
+        --color-details-pane-btn-bkgd: #4a4a4f;
+        --color-details-pane-btn-hover-bkgd: #737373;
+        --color-details-pane-btn-border: 1px solid #737373;
+        --color-details-pane-btn-text: #f9f9fa;
+        --color-statusbar-bkgd: #4a4a4f;
+        --color-th-bkgd: #4a4a4f;
+        --color-th-border: #737373;
+        --color-cxtmenu-bkgd: #4a4a4f;
+        --color-cxtmenu-border: #38383d;
+        --color-cxtmenu-text: #f9f9fa;
+        --color-cxtmenu-menuitem-active-bkgd: #737373;
+        --color-cxtmenu-menuitem-hover-bkgd: #606060;
+        --color-cxtmenu-menuitem-hover-text: #fff;
+        --color-cxtmenu-separator: #737373;
+        --color-dlg-fieldset-border: #585858;
 
-	--url-contextmenu-checked-img: url("../img/checked-dk.svg");
-	--url-contextmenu-submenu-arrow: url("../img/submenu-arrow-dk.svg");
-	--url-toolbar-btn-img-newClipping: url("../img/newClipping-dk.svg");
-	--url-toolbar-btn-img-newClipping-active: url("../img/newClipping-active-dk.svg");
-	--url-toolbar-btn-img-newClipping-hover: url("../img/newClipping-dk.svg");
-	--url-toolbar-btn-img-newFolder: url("../img/newFolder-dk.svg");
-	--url-toolbar-btn-img-newFolder-active: url("../img/newFolder-active-dk.svg");
-	--url-toolbar-btn-img-newFolder-hover: url("../img/newFolder-dk.svg");
-	--url-toolbar-btn-img-move: url("../img/moveTo-dk.svg");
-	--url-toolbar-btn-img-move-active: url("../img/moveTo-active-dk.svg");
-	--url-toolbar-btn-img-move-hover: url("../img/moveTo-dk.svg");
-	--url-toolbar-btn-img-delete: url("../img/delete-dk.svg");
-	--url-toolbar-btn-img-delete-active: url("../img/delete-active-dk.svg");
-	--url-toolbar-btn-img-delete-hover: url("../img/delete-dk.svg");
-	--url-toolbar-btn-img-undo: url("../img/undo_dk.svg");
-	--url-toolbar-btn-img-undo-hover: url("../img/undo_dk.svg");
-	--url-toolbar-btn-img-undo-active: url("../img/undo_hover.svg");
-	--url-toolbar-btn-img-tools: url("../img/options_dk.svg");
-	--url-toolbar-btn-img-tools-hover: url("../img/options_dk_hover.svg");
-	--url-toolbar-btn-img-tools-active: url("../img/options_dk_active.svg");
-	--url-toolbar-btn-img-tools-menu-open: url("../img/options_dk_menuopen.svg");
-	--url-toolbar-btn-img-dropdown: url("../img/dropdown_dk.svg");
-	--url-toolbar-btn-img-shct-keys: url("../img/shctkeys-dk.svg");
-	--url-toolbar-btn-img-shct-keys-hover: url("../img/shctkeys_hover-dk.svg");
-	--url-toolbar-btn-img-shct-keys-active: url("../img/shctkeys_hover.svg");
-	--url-toolbar-btn-img-help: url("../img/help-dk.svg");
-	--url-toolbar-btn-img-help-hover: url("../img/help-dk.svg");
-	--url-toolbar-btn-img-help-active: url("../img/help_hover.svg");
-	--url-toolbar-btn-img-customPlchldr: url("../img/customPlchldr_dk.svg");
-	--url-toolbar-btn-img-customPlchldr-hover: url("../img/customPlchldr_dk.svg");
-	--url-toolbar-btn-img-autoIncPlchldr: url("../img/numericPlchldr_dk.svg");
-	--url-toolbar-btn-img-autoIncPlchldr-hover: url("../img/numericPlchldr_dk.svg");
-	--url-icon-synced-clippings-fldr: url("../img/synced-clippings-dk.svg");
-	--url-icon-synced-clippings-readonly-fldr: url("../img/synced-clippings-readonly-dk.svg");
+        --url-contextmenu-checked-img: url("../../img/checked-dk.svg");
+        --url-contextmenu-submenu-arrow: url("../../img/submenu-arrow-dk.svg");
+        --url-toolbar-btn-img-newClipping: url("../../img/newClipping-dk.svg");
+        --url-toolbar-btn-img-newClipping-active: url("../../img/newClipping-active-dk.svg");
+        --url-toolbar-btn-img-newClipping-hover: url("../../img/newClipping-dk.svg");
+        --url-toolbar-btn-img-newFolder: url("../../img/newFolder-dk.svg");
+        --url-toolbar-btn-img-newFolder-active: url("../../img/newFolder-active-dk.svg");
+        --url-toolbar-btn-img-newFolder-hover: url("../../img/newFolder-dk.svg");
+        --url-toolbar-btn-img-move: url("../../img/moveTo-dk.svg");
+        --url-toolbar-btn-img-move-active: url("../../img/moveTo-active-dk.svg");
+        --url-toolbar-btn-img-move-hover: url("../../img/moveTo-dk.svg");
+        --url-toolbar-btn-img-delete: url("../../img/delete-dk.svg");
+        --url-toolbar-btn-img-delete-active: url("../../img/delete-active-dk.svg");
+        --url-toolbar-btn-img-delete-hover: url("../../img/delete-dk.svg");
+        --url-toolbar-btn-img-undo: url("../../img/undo_dk.svg");
+        --url-toolbar-btn-img-undo-hover: url("../../img/undo_dk.svg");
+        --url-toolbar-btn-img-undo-active: url("../../img/undo_hover.svg");
+        --url-toolbar-btn-img-tools: url("../../img/options_dk.svg");
+        --url-toolbar-btn-img-tools-hover: url("../../img/options_dk_hover.svg");
+        --url-toolbar-btn-img-tools-active: url("../../img/options_dk_active.svg");
+        --url-toolbar-btn-img-tools-menu-open: url("../../img/options_dk_menuopen.svg");
+        --url-toolbar-btn-img-dropdown: url("../../img/dropdown_dk.svg");
+        --url-toolbar-btn-img-shct-keys: url("../../img/shctkeys-dk.svg");
+        --url-toolbar-btn-img-shct-keys-hover: url("../../img/shctkeys_hover-dk.svg");
+        --url-toolbar-btn-img-shct-keys-active: url("../../img/shctkeys_hover.svg");
+        --url-toolbar-btn-img-help: url("../../img/help-dk.svg");
+        --url-toolbar-btn-img-help-hover: url("../../img/help-dk.svg");
+        --url-toolbar-btn-img-help-active: url("../../img/help_hover.svg");
+        --url-toolbar-btn-img-customPlchldr: url("../../img/customPlchldr_dk.svg");
+        --url-toolbar-btn-img-customPlchldr-hover: url("../../img/customPlchldr_dk.svg");
+        --url-toolbar-btn-img-autoIncPlchldr: url("../../img/numericPlchldr_dk.svg");
+        --url-toolbar-btn-img-autoIncPlchldr-hover: url("../../img/numericPlchldr_dk.svg");
+        --url-icon-synced-clippings-fldr: url("../../img/synced-clippings-dk.svg");
+        --url-icon-synced-clippings-readonly-fldr: url("../../img/synced-clippings-readonly-dk.svg");
+        --url-icon-search-reset: url("../../img/search-reset-dk.svg");
 
-	#options-bar > #clipping-label > #clipping-label-picker {
-	    color: black;
-	}
+        #options-bar > #clipping-label > #clipping-label-picker {
+            color: black;
+        }
     }
 }
 
@@ -512,6 +514,13 @@ body[data-os="linux"] input[type="checkbox"] + label {
     background-image: var(--url-toolbar-btn-img-help-active);
 }
 
+#addressbooks-perm-details {
+    min-width: 64px;
+    height: 22px;
+    margin-left: 4px;
+    margin-top: 1px;
+}
+
 #content {
     height: calc(100% - var(--toolbar-height) - var(--statusbar-height));
 }
@@ -731,7 +740,7 @@ body[data-os="mac"] .shortcut-key-tbl > tr > td:first-of-type {
 }
 
 #item-properties > #placeholder-toolbar > #custom-plchldr:active {
-    background-image: url("../img/customPlchldr.svg");
+    background-image: url("../../img/customPlchldr.svg");
 }
 
 #item-properties > #placeholder-toolbar > #auto-incr-plchldr {
@@ -743,7 +752,7 @@ body[data-os="mac"] .shortcut-key-tbl > tr > td:first-of-type {
 }
 
 #item-properties > #placeholder-toolbar > #auto-incr-plchldr:active {
-    background-image: url("../img/numericPlchldr.svg");
+    background-image: url("../../img/numericPlchldr.svg");
 }
 
 #item-properties > #placeholder-toolbar > label {
@@ -891,26 +900,26 @@ body[data-os="mac"] .shortcut-key-tbl > tr > td:first-of-type {
 }
 
 body[data-os="win"] .lightbox .msgbox-icon {
-    background-image: url("../img/alert-win.png");
+    background-image: url("../../img/alert-win.png");
 }
 
 .lightbox .msgbox-icon {
-    background-image: url("../img/warning-64.png");
+    background-image: url("../../img/warning-64.png");
     background-size: contain;
 }
 
 .lightbox .msgbox-info-icon {
-    background-image: url("../img/info.svg");
+    background-image: url("../../img/info.svg");
     background-size: contain;
 }
 
 body[data-os="win"] .lightbox .msgbox-info-icon {
-    background-image: url("../img/info-win.png");
+    background-image: url("../../img/info-win.png");
     background-size: contain;
 }
 
 .lightbox .msgbox-icon[os="mac"] {
-    background-image: url("../img/warning-64-mac.png");
+    background-image: url("../../img/warning-64-mac.png");
 }
 
 .lightbox input[type="text"] {
@@ -1166,7 +1175,7 @@ body[data-locale="de"] #import-dlg {
 
 #import-dlg #import-clippings-file-path:placeholder-shown {
     border: none;
-    background-image: url("../img/tbd-edge-l.svg"), url("../img/tbd-bg.svg"), url("../img/tbd-edge-r.svg");
+    background-image: url("../../img/tbd-edge-l.svg"), url("../../img/tbd-bg.svg"), url("../../img/tbd-edge-r.svg");
     background-position: left, center, right;
     background-repeat: no-repeat, repeat-x, no-repeat;
     opacity: 1;
@@ -1174,7 +1183,7 @@ body[data-locale="de"] #import-dlg {
 
 #import-dlg #import-clippings-file-path {
     border: none;
-    background-image: url("../img/tbd-edge-l.svg"), url("../img/tbd-bg-bot.svg"), url("../img/tbd-edge-r.svg");
+    background-image: url("../../img/tbd-edge-l.svg"), url("../../img/tbd-bg-bot.svg"), url("../../img/tbd-edge-r.svg");
     background-position: left, center, right;
     background-repeat: no-repeat, repeat-x, no-repeat;
 }
@@ -1201,17 +1210,17 @@ body[data-locale="de"] #import-dlg {
     width: 22px;
     height: 22px;
     margin-top: 4px;
-    background-image: url("../img/warning-64.png");
+    background-image: url("../../img/warning-64.png");
     background-repeat: no-repeat;
     background-size: contain;
 }
 
 body[data-os="win"] #import-dlg #restore-backup-warning > .warning-icon {
-    background-image: url("../img/alert-win.png");
+    background-image: url("../../img/alert-win.png");
 }
 
 #import-dlg #restore-backup-warning > .warning-icon[os="mac"] {
-    background-image: url("../img/warning-64-mac.png");
+    background-image: url("../../img/warning-64-mac.png");
 }
 
 #import-dlg #restore-backup-warning > p {
@@ -1219,8 +1228,9 @@ body[data-os="win"] #import-dlg #restore-backup-warning > .warning-icon {
     margin: 0px 0px 0px 28px;
     padding: 8px;
     border-radius: 4px;
-    background-color: #fbfb77;
-    color: black;
+    border: 1px solid rgba(164, 127, 0, 0.27);
+    background-color: #fffbd6;
+    color: #15141a;
 }
 
 body[data-locale="de"] #import-dlg #restore-backup-warning > p {

@@ -3,6 +3,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
 
 const WNDH_PLCHLDR_MULTI = 318;
 const WNDH_PLCHLDR_MULTI_SHORT = 272;
@@ -18,6 +20,7 @@ let gSamePlchldrs = {};
 let gClippingName = null;
 let gClippingContent = null;
 let gComposeTabID = null;
+let gComposeFieldID = null;
 
 
 // DOM utility
@@ -31,13 +34,11 @@ function sanitizeHTML(aHTMLStr)
 $(async () => {
   let params = new URLSearchParams(window.location.search);
   gComposeTabID = Number(params.get("compTabID"));
+  gComposeFieldID = params.get("field");
 
-  let [msgClient, platform] = await Promise.all([
-    messenger.runtime.getBrowserInfo(),
-    messenger.runtime.getPlatformInfo(),
-  ]);
-  document.body.dataset.os = platform.os;
-  aeInterxn.init(platform.os);
+  let {os} = await messenger.runtime.getPlatformInfo();
+  document.body.dataset.os = os;
+  aeInterxn.init(os);
 
   let resp = await messenger.runtime.sendMessage({
     msgID: "init-placeholder-prmt-dlg"
@@ -70,13 +71,13 @@ $(async () => {
     let plchldr = gPlaceholders[0];
     $("#plchldr-single").show();
     $("#single-prmt-label").text(messenger.i18n.getMessage("plchldrPromptSingleDesc", plchldr));
-    $("#single-prmt-input").focus();
+    $("#single-prmt-input").trigger("focus");
 
     if (plchldr in gPlaceholdersWithDefaultVals) {
       let defaultVal = gPlaceholdersWithDefaultVals[plchldr];
 
       if (defaultVal.indexOf("|") == -1) {
-        $("#single-prmt-input").val(defaultVal).select();
+        $("#single-prmt-input").val(defaultVal).trigger("select");
       }
       else {
         let vals = defaultVal.split("|");
@@ -85,7 +86,7 @@ $(async () => {
           optionElts += sanitizeHTML(`<option value="${val}">${val}</option>`);
         }
         $("#single-prmt-input").replaceWith(sanitizeHTML(`<select id="single-prmt-input" class="browser-style">${optionElts}</select>`));
-        $("#single-prmt-input").focus();
+        $("#single-prmt-input").trigger("focus");
       }
     }
   }
@@ -110,10 +111,10 @@ $(async () => {
       break;
     }
 
-    if (platform.os == "win") {
+    if (os == "win") {
       height += DLG_HEIGHT_ADJ_WINDOWS;
     }
-    else if (gOS == "linux") {
+    else if (os == "linux") {
       height += DLG_HEIGHT_ADJ_LINUX;
     }
     
@@ -166,6 +167,9 @@ $(async () => {
 
   $("#btn-accept").on("click", aEvent => { accept(aEvent) });
   $("#btn-cancel").on("click", aEvent => { cancel(aEvent) });
+
+  let useAccentColor = await aePrefs.getPref("useAccentColor");
+  aeVisual.enableAccentColor(useAccentColor);
 
   // Fix for Fx57 bug where bundled page loaded using
   // browser.windows.create won't show contents unless resized.
@@ -274,6 +278,7 @@ function accept(aEvent)
     clippingName: gClippingName,
     processedContent: content,
     composeTabID: gComposeTabID,
+    composeFieldID: gComposeFieldID,
   });
   
   closeDlg();

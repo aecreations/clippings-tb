@@ -3,13 +3,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
 let gComposeTabID, gClippingContent;
+let gAccessKeys = new Map();
 
 
 // Dialog initialization
 $(async () => {
   let platform = await messenger.runtime.getPlatformInfo();
-  document.body.dataset.os = gOS = platform.os;
+  document.body.dataset.os = platform.os;
   aeInterxn.init(platform.os);
 
   let lang = messenger.i18n.getUILanguage();
@@ -30,23 +33,34 @@ $(async () => {
   });
   $("#btn-cancel").on("click", aEvent => { cancel() });
 
-  $("#paste-cliptxt-html").focus();
+  $("#paste-cliptxt-html").trigger("focus");
 
   let pasteAsHTML = messenger.i18n.getMessage("pasteAsHTML");
   let pasteAsPlain = messenger.i18n.getMessage("pasteAsPlain");
   let pasteAsPlainHTML = messenger.i18n.getMessage("pasteAsPlainHTML");
-  pasteAsHTML = aeVisual.formatShortcutKey(pasteAsHTML, "F");
-  pasteAsPlain = aeVisual.formatShortcutKey(pasteAsPlain, "P");
-  pasteAsPlainHTML = aeVisual.formatShortcutKey(pasteAsPlainHTML, "H");
+  let pasteAsHTML_accesskey = messenger.i18n.getMessage("pasteAsHTML_accesskey");
+  let pasteAsPlain_accesskey = messenger.i18n.getMessage("pasteAsPlain_accesskey");
+  let pasteAsPlainHTML_accesskey = messenger.i18n.getMessage("pasteAsPlainHTML_accesskey");
+
+  pasteAsHTML = aeVisual.formatAccessKey(pasteAsHTML, pasteAsHTML_accesskey);
+  pasteAsPlain = aeVisual.formatAccessKey(pasteAsPlain, pasteAsPlain_accesskey);
+  pasteAsPlainHTML = aeVisual.formatAccessKey(pasteAsPlainHTML, pasteAsPlainHTML_accesskey);
   $("#paste-cliptxt-html").html(sanitizeHTML(pasteAsHTML));
   $("#paste-cliptxt-plain").html(sanitizeHTML(pasteAsPlain));
   $("#paste-cliptxt-plain-html").html(sanitizeHTML(pasteAsPlainHTML));
+
+  gAccessKeys.set("pasteAsHTML", pasteAsHTML_accesskey.toUpperCase());
+  gAccessKeys.set("pasteAsPlain", pasteAsPlain_accesskey.toUpperCase());
+  gAccessKeys.set("pasteAsPlainHTML", pasteAsPlainHTML_accesskey.toUpperCase());
 
   aeVisual.cacheIcons(
     "paste-clipping-html-hover.svg",
     "paste-clipping-txt-hover.svg",
     "paste-clipping-txt-html-hover.svg"
   );
+
+  let useAccentColor = params.get("accent") == 1;
+  aeVisual.enableAccentColor(useAccentColor);
 
   // Fix for Fx57 bug where bundled page loaded using
   // browser.windows.create won't show contents unless resized.
@@ -111,13 +125,13 @@ $(window).on("keydown", aEvent => {
     closeDlg();
   }
   // Accelerator keys on paste option buttons
-  else if (aEvent.key.toUpperCase() == "F") {
+  else if (aEvent.key.toUpperCase() == gAccessKeys.get("pasteAsHTML")) {
     $("#paste-cliptxt-html")[0].click();
   }
-  else if (aEvent.key.toUpperCase() == "P") {
+  else if (aEvent.key.toUpperCase() == gAccessKeys.get("pasteAsPlain")) {
     $("#paste-cliptxt-plain")[0].click();
   }
-  else if (aEvent.key.toUpperCase() == "H") {
+  else if (aEvent.key.toUpperCase() == gAccessKeys.get("pasteAsPlainHTML")) {
     $("#paste-cliptxt-plain-html")[0].click();
   }
   else {
