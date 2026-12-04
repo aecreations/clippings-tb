@@ -994,6 +994,9 @@ class InstantEditor
 
         let tree = getClippingsTree();
         let selectedNode = tree.activeNode;
+        if (!selectedNode) {
+          return;
+        }
 
         if (selectedNode.isFolder()) {
           let fldrID = parseInt(selectedNode.key);
@@ -1907,6 +1910,10 @@ function initInstantEditing()
     .on("blur", aEvent => {
       let tree = getClippingsTree();
       let selectedNode = tree.activeNode;
+      if (!selectedNode) {
+        return;
+      }
+
       let name = aEvent.target.value;
       let id = parseInt(selectedNode.key);
 
